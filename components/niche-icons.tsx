@@ -1,6 +1,6 @@
 import type { SVGProps } from "react"
 
-type IconProps = SVGProps<SVGSVGElement> & { strokeWidth?: number }
+type IconProps = SVGProps<SVGSVGElement>
 
 function BaseIcon({ strokeWidth = 2, children, ...props }: IconProps) {
   return (
