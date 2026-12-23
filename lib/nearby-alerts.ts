@@ -70,6 +70,7 @@ async function deliverOnce(userEmail: string, needs: NearbyNeed[]) {
 export async function notifyNearbyProfessionals(need: {
   needId: string
   title: string
+  category: string
   city?: string | null
   latitude: number
   longitude: number
@@ -80,6 +81,7 @@ export async function notifyNearbyProfessionals(need: {
       p_lat: need.latitude,
       p_lng: need.longitude,
       p_exclude_email: need.requesterEmail,
+      p_category: need.category,
     })
 
     if (error) {

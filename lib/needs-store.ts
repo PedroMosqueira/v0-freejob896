@@ -427,6 +427,7 @@ export async function addNeed(input: NewNeedInput): Promise<Need> {
       await notifyNearbyProfessionals({
         needId: data.id,
         title: data.title,
+        category: data.category,
         city: data.city,
         latitude: data.latitude,
         longitude: data.longitude,
