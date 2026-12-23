@@ -28,7 +28,6 @@ export function ProfileHeader({ profile, isPublic = false }: ProfileHeaderProps)
     const formData = new FormData()
     formData.append("file", file)
 
-    console.log("[v0] Starting file upload:", file.name)
     await formAction(formData)
     setIsUploading(false)
   }

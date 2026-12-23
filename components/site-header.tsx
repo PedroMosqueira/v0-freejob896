@@ -76,7 +76,6 @@ export function SiteHeader({
       if (!email) return
 
       try {
-        console.log("[v0] Loading user profile for:", email)
         const startTime = performance.now()
         
         const profile = await getUserProfile(email)
@@ -89,7 +88,6 @@ export function SiteHeader({
         }
 
         const elapsed = performance.now() - startTime
-        console.log("[v0] Profile loaded in:", elapsed, "ms")
       } catch (error) {
         console.error("Error loading user profile:", error)
         setDisplayName(email.split("@")[0])
@@ -104,7 +102,6 @@ export function SiteHeader({
       if (!email || !mounted) return
 
       try {
-        console.log("[v0] Loading unread count...")
         const startTime = performance.now()
         
         const threads = await listAllChatThreadsForUser(email)
@@ -127,7 +124,6 @@ export function SiteHeader({
 
         setUnreadMessagesCount(count)
         const elapsed = performance.now() - startTime
-        console.log("[v0] Unread count loaded in:", elapsed, "ms, count:", count)
       } catch (error) {
         console.error("Error loading unread messages count:", error)
       }

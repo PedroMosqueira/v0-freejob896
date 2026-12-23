@@ -131,7 +131,6 @@ export async function GET(request: NextRequest) {
     }
 
     if (!existingUser) {
-      console.log("[v0] [CALLBACK] Creating new user in custom table...")
 
       const { data: newUser, error: insertError } = await serviceSupabase
         .from("users")
@@ -144,7 +143,6 @@ export async function GET(request: NextRequest) {
         .select()
         .single()
 
-      console.log("[v0] User insert result:", { success: !!newUser, error: insertError?.message })
 
       if (insertError) {
         console.error("[v0] [CALLBACK] Error creating user in custom table:", insertError)
@@ -154,7 +152,6 @@ export async function GET(request: NextRequest) {
         )
       }
 
-      console.log("[v0] ✅ [CALLBACK] User created in custom table:", data.user.email)
       console.log("✅ [CALLBACK] New user data:", newUser)
     } else {
       console.log("ℹ️ [CALLBACK] User already exists in custom table:", data.user.email)

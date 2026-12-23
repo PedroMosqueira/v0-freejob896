@@ -6,10 +6,8 @@ export async function GET(request: Request) {
   const state = searchParams.get("state")
   const query = searchParams.get("q")
 
-  console.log("[v0] Neighborhood API called:", { city, state, query })
 
   if (!city || !state || !query) {
-    console.log("[v0] Missing required params, returning empty")
     return NextResponse.json([])
   }
 
@@ -23,7 +21,6 @@ export async function GET(request: Request) {
       `limit=8&` +
       `featuretype=suburb,neighbourhood,quarter`
 
-    console.log("[v0] Nominatim URL:", nominatimUrl)
 
     const response = await fetch(nominatimUrl, {
       headers: {
@@ -33,12 +30,10 @@ export async function GET(request: Request) {
     })
 
     if (!response.ok) {
-      console.log("[v0] Nominatim response not OK:", response.status)
       return NextResponse.json([])
     }
 
     const data = await response.json()
-    console.log("[v0] Nominatim raw data:", data)
 
     const neighborhoods = data
       .filter((item: any) => {
@@ -59,7 +54,6 @@ export async function GET(request: Request) {
         return index === self.findIndex((t) => t.name === item.name)
       })
 
-    console.log("[v0] Processed neighborhoods:", neighborhoods)
 
     return NextResponse.json(neighborhoods.slice(0, 8))
   } catch (error) {
