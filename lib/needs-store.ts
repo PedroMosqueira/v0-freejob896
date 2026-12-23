@@ -1132,8 +1132,14 @@ export async function acceptProposal(proposalId: string, needId: string, request
 }
 
 export async function declineProposal(proposalId: string) {
-  console.log("[v0] declineProposal called with proposalId:", proposalId)
   const supabase = await createSupabaseServerClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user?.email) {
+    throw new Error("Faça login para recusar a proposta.")
+  }
 
   const { data: proposal, error: proposalError } = await supabase
     .from("need_proposals")
@@ -1142,31 +1148,39 @@ export async function declineProposal(proposalId: string) {
     .single()
 
   if (proposalError || !proposal) {
-    console.error("[v0] Proposal not found:", proposalError)
     throw new Error("Proposta não encontrada")
   }
 
-  console.log("[v0] Proposal found:", proposal)
+  const { data: needData } = await supabase
+    .from("needs")
+    .select("requester_email, title")
+    .eq("id", proposal.need_id)
+    .single()
+
+  if (!needData || String(needData.requester_email || "").toLowerCase() !== user.email.toLowerCase()) {
+    throw new Error("Apenas o solicitante pode recusar a proposta.")
+  }
+
+  const declinableStatuses = ["pending", "pending_requester_approval"]
+  if (!declinableStatuses.includes(proposal.status)) {
+    throw new Error("Esta proposta não está mais aguardando resposta.")
+  }
 
   const { error: updateError } = await supabase
     .from("need_proposals")
     .update({ status: "declined_by_requester" })
     .eq("id", proposalId)
+    .in("status", declinableStatuses)
 
   if (updateError) {
-    console.error("[v0] Error updating proposal:", updateError)
+    console.error("[declineProposal] Error updating proposal:", updateError)
     throw updateError
   }
 
-  console.log("[v0] Proposal updated to declined_by_requester")
-
-  const { data: needData } = await supabase.from("needs").select("requester_email").eq("id", proposal.need_id).single()
-
-  if (needData) {
+  {
     const chatThread = await getChatThread(proposal.need_id, needData.requester_email, proposal.professional_email)
 
     if (chatThread) {
-      console.log("[v0] Chat thread found, updating messages...")
       const messages = chatThread.messages || []
       const updatedMessages = messages.map((msg: ChatMessage) => {
         if (msg.metadata?.proposalId === proposalId) {
@@ -1188,25 +1202,17 @@ export async function declineProposal(proposalId: string) {
           updated_at: new Date().toISOString(),
         })
         .eq("id", chatThread.id)
-
-      console.log("[v0] Chat message status updated to declined")
     }
 
-    const { data: needTitle } = await supabase.from("needs").select("title").eq("id", proposal.need_id).single()
-
-    if (needTitle) {
-      await createNotification(
-        proposal.professional_email,
-        "Proposta recusada",
-        `Sua proposta para "${needTitle.title}" foi recusada`,
-        "proposal",
-        proposal.need_id,
-        proposalId,
-      )
-    }
+    await createNotification(
+      proposal.professional_email,
+      "Proposta recusada",
+      `Sua proposta para "${needData.title}" foi recusada. O pedido continua aberto e você pode enviar um novo lance.`,
+      "proposal",
+      proposal.need_id,
+      proposalId,
+    )
   }
-
-  console.log("[v0] declineProposal completed successfully")
 }
 
 export async function professionalRespondToVisit(params: {
