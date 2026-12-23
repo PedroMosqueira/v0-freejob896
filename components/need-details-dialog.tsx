@@ -25,6 +25,7 @@ import {
   requesterReportServiceNotDone,
   cancelNeed,
   acceptProposal,
+  declineProposal,
   professionalRespondToVisit,
   professionalCancelService,
   requesterCancelExecution,
@@ -401,6 +402,17 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
       alert(error instanceof Error ? error.message : "Erro ao registrar. Tente novamente.")
     } finally {
       setIsUpdatingStatus(false)
+    }
+  }
+
+  const handleDeclineProposal = async (proposalId: string) => {
+    try {
+      await declineProposal(proposalId)
+      await fetchProposals()
+      onStatusUpdate?.()
+    } catch (error) {
+      console.error("Erro ao recusar proposta:", error)
+      alert(error instanceof Error ? error.message : "Erro ao recusar proposta. Tente novamente.")
     }
   }
 
@@ -920,21 +932,7 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
                                     {acceptingProposalId === proposal.id ? "Aceitando..." : "Aceitar Proposta"}
                                   </Button>
                                   <Button
-                                    onClick={async () => {
-                                      try {
-                                        const supabase = createSupabaseBrowserClient()
-                                        await supabase
-                                          .from("need_proposals")
-                                          .update({ status: "declined_by_requester" })
-                                          .eq("id", proposal.id)
-
-                                        await fetchProposals()
-                                        onStatusUpdate?.()
-                                      } catch (error) {
-                                        console.error("Erro ao recusar proposta:", error)
-                                        alert("Erro ao recusar proposta. Tente novamente.")
-                                      }
-                                    }}
+                                    onClick={() => handleDeclineProposal(proposal.id)}
                                     variant="outline"
                                     className="flex-1 border-red-500 dark:border-red-600 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 h-10 text-sm"
                                     size="sm"
@@ -1042,21 +1040,7 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
                                       {acceptingProposalId === proposal.id ? "Aceitando..." : "Aceitar"}
                                     </Button>
                                     <Button
-                                      onClick={async () => {
-                                        try {
-                                          const supabase = createSupabaseBrowserClient()
-                                          await supabase
-                                            .from("need_proposals")
-                                            .update({ status: "declined_by_requester" })
-                                            .eq("id", proposal.id)
-
-                                          await fetchProposals()
-                                          onStatusUpdate?.()
-                                        } catch (error) {
-                                          console.error("Erro ao recusar proposta:", error)
-                                          alert("Erro ao recusar proposta. Tente novamente.")
-                                        }
-                                      }}
+                                      onClick={() => handleDeclineProposal(proposal.id)}
                                       variant="outline"
                                       className="flex-1 border-red-500 dark:border-red-600 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 h-8 text-xs"
                                       size="sm"
