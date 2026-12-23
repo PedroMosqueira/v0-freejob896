@@ -80,11 +80,7 @@ export function useNotifications() {
               }
             },
           )
-          .subscribe((status: string) => {
-            if (status === "SUBSCRIBED") {
-              console.log("[v0] Notificações realtime ativo para:", email)
-            }
-          })
+          .subscribe()
 
         activeChannelRef = channel
         activeEmailRef = email

@@ -61,7 +61,6 @@ export const PLAN_FEATURES = {
 }
 
 export async function getUserSubscription(userEmail: string): Promise<UserSubscription | null> {
-  console.log("[v0] Getting subscription for:", userEmail)
 
   const supabase = await createSupabaseServerClient()
 
@@ -89,7 +88,6 @@ export async function getUserSubscription(userEmail: string): Promise<UserSubscr
 
   if (subError) {
     // User doesn't have active subscription, return free plan
-    console.log("[v0] No active subscription, user is on free plan")
     return {
       plan: "free",
       started_at: null,
@@ -116,7 +114,6 @@ export async function upgradeToPlan(
   planSlug: SubscriptionPlan,
   billingCycle: "monthly" | "annual" = "monthly",
 ): Promise<{ success: boolean; subscriptionId?: string; error?: string }> {
-  console.log("[v0] Upgrading user to plan:", userEmail, planSlug, billingCycle)
 
   const supabase = await createSupabaseServerClient()
 
@@ -172,7 +169,6 @@ export async function upgradeToPlan(
       .update({ subscription_plan: planSlug })
       .eq("id", user.id)
 
-    console.log("[v0] Successfully upgraded to", planSlug, "plan")
     return { success: true, subscriptionId: subscription.id }
   } catch (error) {
     console.error("[v0] Error upgrading plan:", error)
@@ -181,19 +177,16 @@ export async function upgradeToPlan(
 }
 
 export async function upgradeToPremium(userEmail: string, durationMonths = 1): Promise<boolean> {
-  console.log("[v0] Upgrading to premium (agencia):", userEmail, "for", durationMonths, "months")
   const result = await upgradeToPlan(userEmail, "agencia", "monthly")
   return result.success
 }
 
 export async function upgradeToSimples(userEmail: string, durationMonths = 1): Promise<boolean> {
-  console.log("[v0] Upgrading to simples:", userEmail, "for", durationMonths, "months")
   const result = await upgradeToPlan(userEmail, "simples", "monthly")
   return result.success
 }
 
 export async function cancelSubscription(userEmail: string): Promise<boolean> {
-  console.log("[v0] Canceling subscription for:", userEmail)
 
   const supabase = await createSupabaseServerClient()
 
@@ -221,7 +214,6 @@ export async function cancelSubscription(userEmail: string): Promise<boolean> {
       .single()
 
     if (getError || !subscription) {
-      console.log("[v0] No active subscription to cancel")
       return false
     }
 
@@ -242,7 +234,6 @@ export async function cancelSubscription(userEmail: string): Promise<boolean> {
       .update({ subscription_plan: "free" })
       .eq("id", user.id)
 
-    console.log("[v0] Successfully canceled subscription")
     return true
   } catch (error) {
     console.error("[v0] Error canceling subscription:", error)

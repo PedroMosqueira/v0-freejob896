@@ -561,7 +561,6 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
                                       size="sm"
                                       className="flex-1 bg-green-600 hover:bg-green-700"
                                       onClick={async () => {
-                                        console.log("[v0] Aceitar clicked. proposalId:", msg.metadata?.proposalId)
                                         try {
                                           if (msg.metadata?.proposalId) {
                                             await acceptProposal(msg.metadata.proposalId, need.id, currentUserEmail)

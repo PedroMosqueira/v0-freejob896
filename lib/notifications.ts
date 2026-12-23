@@ -34,7 +34,6 @@ class NotificationManager {
 
   async requestPermission(): Promise<boolean> {
     if (typeof window === "undefined" || !("Notification" in window)) {
-      console.log("[v0] Notifications not supported")
       return false
     }
 
@@ -44,7 +43,6 @@ class NotificationManager {
 
     try {
       this.permission = await Notification.requestPermission()
-      console.log("[v0] Notification permission:", this.permission)
       return this.permission === "granted"
     } catch (error) {
       console.error("[v0] Error requesting notification permission:", error)
@@ -53,13 +51,11 @@ class NotificationManager {
   }
 
   async show(options: NotificationOptions): Promise<void> {
-    console.log("[v0] Attempting to show notification:", options)
 
     // Check if permission is granted
     if (this.permission !== "granted") {
       const granted = await this.requestPermission()
       if (!granted) {
-        console.log("[v0] Notification permission not granted")
         return
       }
     }
@@ -67,7 +63,6 @@ class NotificationManager {
     try {
       // Check if service worker is available
       if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
-        console.log("[v0] Using service worker for notification")
         // Use service worker to show notification
         const registration = await navigator.serviceWorker.ready
         await registration.showNotification(options.title, {
@@ -87,9 +82,7 @@ class NotificationManager {
             { action: "close", title: "Fechar" },
           ],
         })
-        console.log("[v0] Service worker notification shown")
       } else {
-        console.log("[v0] Using direct notification API")
         // Fallback to direct notification
         const notification = new Notification(options.title, {
           body: options.body,
@@ -105,7 +98,6 @@ class NotificationManager {
 
         // Handle click
         notification.onclick = () => {
-          console.log("[v0] Notification clicked")
           window.focus()
           if (options.needId) {
             window.location.href = `/need/${options.needId}`
@@ -113,7 +105,6 @@ class NotificationManager {
           notification.close()
         }
 
-        console.log("[v0] Direct notification shown")
       }
     } catch (error) {
       console.error("[v0] Error showing notification:", error)

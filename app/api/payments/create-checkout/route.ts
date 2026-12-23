@@ -29,7 +29,6 @@ export async function POST(request: NextRequest) {
     }
 
     // Buscar proposta
-    console.log("[v0] Creating checkout session for proposal:", proposalId)
     const { data: proposal, error: proposalError } = await supabase
       .from("need_proposals")
       .select("*, needs(*)")
@@ -41,11 +40,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Proposta não encontrada" }, { status: 404 })
     }
 
-    console.log("[v0] Proposal found:", {
-      id: proposal.id,
-      bidAmount: proposal.bid_amount,
-      status: proposal.status,
-    })
 
     if (
       proposal.need_id !== needId ||
@@ -61,7 +55,6 @@ export async function POST(request: NextRequest) {
 
     // Calcular valores
     const amounts = calculatePaymentAmounts(Number(proposal.bid_amount))
-    console.log("[v0] Calculated amounts:", amounts)
 
     // Criar ou buscar cliente Stripe
     const { data: user } = await supabase
@@ -92,7 +85,6 @@ export async function POST(request: NextRequest) {
       customerId = customer.id
     }
 
-    console.log("[v0] Stripe customer:", customerId)
 
     // Criar Payment Intent
     const paymentIntent = await stripe.paymentIntents.create({
@@ -114,7 +106,6 @@ export async function POST(request: NextRequest) {
       },
     })
 
-    console.log("[v0] Payment Intent created:", paymentIntent.id)
 
     // Registrar pagamento no banco
     const { error: paymentError } = await supabase.from("payments").insert({

@@ -185,7 +185,6 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
           filter: `need_id=eq.${currentNeed.id}`,
         },
         (payload: { new: Record<string, unknown> }) => {
-          console.log("[v0] Proposal updated via Realtime:", payload)
           fetchProposals()
         },
       )
@@ -198,7 +197,6 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
           filter: `id=eq.${currentNeed.id}`,
         },
         (payload: { new: Record<string, unknown> }) => {
-          console.log("[v0] Need updated via Realtime:", payload)
           // Update currentNeed state with new data
           if (payload.new) {
             setCurrentNeed((prev) => ({
@@ -258,7 +256,6 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
         .order("created_at", { ascending: false })
 
       if (error) throw error
-      console.log("[v0] Fetched proposals:", data)
       setProposals(data || [])
 
       if (data && data.length > 0) {
@@ -269,15 +266,12 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
               .filter((e): e is string => Boolean(e)),
           ),
         )
-        console.log("[v0] Professional emails to fetch:", professionalEmails) // Debug log
         const profiles: Record<string, { fullName: string; photoUrl?: string; rating?: number }> = {} // Added rating here
 
         await Promise.all(
           professionalEmails.map(async (email) => {
             try {
-              console.log("[v0] Fetching profile for:", email) // Debug log
               const profile = await getUserProfile(email)
-              console.log("[v0] Got profile:", email, profile) // Debug log
               if (profile) {
                 profiles[email] = {
                   fullName: profile.fullName || email.split("@")[0],
@@ -294,7 +288,6 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
           }),
         )
 
-        console.log("[v0] All profiles fetched:", profiles) // Debug log
         setProfessionalProfiles(profiles)
       }
     } catch (error) {

@@ -9,7 +9,6 @@ export async function startSubscriptionCheckout(
   productId: string,
   userEmail: string,
 ) {
-  console.log('[v0] Starting subscription checkout for:', userEmail, productId)
 
   try {
     // Validar que o usuário existe
@@ -25,7 +24,6 @@ export async function startSubscriptionCheckout(
     }
 
     // Cancelar qualquer inscrição ativa anterior
-    console.log('[v0] Checking for existing active subscriptions...')
     const { data: existingSubscriptions } = await supabase
       .from('user_subscriptions')
       .select('id, stripe_subscription_id, status')
@@ -33,14 +31,12 @@ export async function startSubscriptionCheckout(
       .in('status', [...PAID_SUBSCRIPTION_STATUSES])
 
     if (existingSubscriptions && existingSubscriptions.length > 0) {
-      console.log('[v0] Found', existingSubscriptions.length, 'active subscription(s). Canceling them...')
       
       // Cancelar cada inscrição ativa no Stripe e no banco
       for (const sub of existingSubscriptions) {
         if (sub.stripe_subscription_id) {
           try {
             await stripe.subscriptions.cancel(sub.stripe_subscription_id)
-            console.log('[v0] Canceled Stripe subscription:', sub.stripe_subscription_id)
           } catch (stripeError) {
             console.error('[v0] Error canceling Stripe subscription:', stripeError)
           }
@@ -63,7 +59,6 @@ export async function startSubscriptionCheckout(
       `${baseUrl}/planos?canceled=true`,
     )
 
-    console.log('[v0] Checkout session created:', session.id)
 
     return {
       success: true,

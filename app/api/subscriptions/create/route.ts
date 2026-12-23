@@ -6,7 +6,6 @@ import { NextRequest, NextResponse } from "next/server"
 
 export async function POST(request: NextRequest) {
   try {
-    console.log("[v0] POST /api/subscriptions/create called")
     const body = await request.json()
     const { planSlug, billingCycle, needId } = body
 
@@ -22,7 +21,6 @@ export async function POST(request: NextRequest) {
     const pendingNeedId =
       typeof needId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(needId) ? needId : null
 
-    console.log("[v0] Request body:", { email, planSlug, billingCycle })
 
     if (!email || !planSlug || !billingCycle) {
       console.warn("[v0] Missing required fields")
@@ -32,10 +30,8 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    console.log("[v0] Creating subscription:", { email, planSlug, billingCycle })
 
     const supabase = await createSupabaseServerClient()
-    console.log("[v0] Supabase client created")
 
     // Validate user exists
     // users has no subscription_plan column; selecting it made this query fail
@@ -47,7 +43,6 @@ export async function POST(request: NextRequest) {
       .limit(1)
       .maybeSingle()
 
-    console.log("[v0] User lookup result:", { user: user?.id, error: userError?.message })
 
     if (userError) {
       console.error("[v0] User lookup failed:", userError)
@@ -85,7 +80,6 @@ export async function POST(request: NextRequest) {
       .eq("slug", planSlug)
       .single()
 
-    console.log("[v0] Plan lookup result:", { plan: plan?.id, error: planError?.message })
 
     if (planError || !plan) {
       console.error("[v0] Plan not found:", planError)
@@ -93,9 +87,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Get product details for Stripe
-    console.log("[v0] Getting product by slug:", planSlug)
     const product = getProductBySlug(planSlug)
-    console.log("[v0] Product found:", product?.id)
     
     if (!product) {
       console.error("[v0] Product not found in catalog:", planSlug)
@@ -118,10 +110,8 @@ export async function POST(request: NextRequest) {
       baseUrl = `https://${baseUrl}`
     }
     
-    console.log("[v0] Base URL:", baseUrl)
     
     // Create Stripe checkout session
-    console.log("[v0] Calling createSubscriptionCheckoutSession with product:", product.id)
     const needQuery = pendingNeedId ? `&need=${encodeURIComponent(pendingNeedId)}` : ""
     // Canceling returns the user to the need they were looking at.
     const cancelUrl = pendingNeedId
@@ -139,7 +129,6 @@ export async function POST(request: NextRequest) {
       }
     )
 
-    console.log("[v0] Stripe checkout session created:", session.id)
 
     return NextResponse.json({
       success: true,

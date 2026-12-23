@@ -261,13 +261,11 @@ export async function uploadProfileImage(
       return { success: false, message: "A imagem deve ter no máximo 10MB" }
     }
 
-    console.log("[v0] Uploading image:", { size: `${(file.size / 1024 / 1024).toFixed(2)}MB`, type: file.type })
 
     const fileExt = file.name.split(".").pop()
     const fileName = `${user.email}-${Date.now()}.${fileExt}`
     const filePath = `profile-images/${fileName}`
 
-    console.log("[v0] Upload path:", filePath)
 
     const { error: uploadError, data: uploadData } = await supabase.storage.from("avatars").upload(filePath, file, {
       cacheControl: "3600",
@@ -279,13 +277,11 @@ export async function uploadProfileImage(
       return { success: false, message: `Erro ao fazer upload: ${uploadError.message}` }
     }
 
-    console.log("[v0] Upload data:", uploadData)
 
     const { data: urlData } = supabase.storage.from("avatars").getPublicUrl(filePath)
 
     const imageUrl = urlData.publicUrl
 
-    console.log("[v0] Image URL:", imageUrl)
 
     const { error: updateError } = await supabase
       .from("users")
@@ -297,7 +293,6 @@ export async function uploadProfileImage(
       return { success: false, message: `Erro ao atualizar foto: ${updateError.message}` }
     }
 
-    console.log("[v0] Profile image uploaded successfully:", imageUrl)
 
     revalidatePath("/profile")
     revalidatePath("/profile/[email]", "page")

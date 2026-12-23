@@ -40,7 +40,6 @@ export async function POST(request: NextRequest) {
           access: "public",
         })
         uploadedUrls.push(blob.url)
-        console.log(`[v0] Upload bem-sucedido: ${filename}`)
       } catch (error) {
         console.error(`[v0] Erro ao fazer upload de ${file.name}:`, error)
       }

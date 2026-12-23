@@ -55,7 +55,6 @@ export function useAuthState(): AuthState {
 
       if (!error && user && user.length > 0 && isMountedRef.current) {
         setPhoneVerified(user[0].phone_verified || false)
-        console.log("[v0] Phone verification status:", user[0].phone_verified)
       }
       if (isMountedRef.current) {
         setPhoneVerifiedLoaded(true)
@@ -71,7 +70,6 @@ export function useAuthState(): AuthState {
   // Fetch subscription data for user - without dependencies to prevent re-creation
   const fetchSubscription = useCallback(async (userId: string) => {
     try {
-      console.log("[v0] Fetching subscription for user:", userId)
       
       // Use limit(1) instead of single() - faster query
       const { data: subscriptionsData, error: subscriptionError } = await supabase
@@ -83,7 +81,6 @@ export function useAuthState(): AuthState {
         .limit(1)
 
       if (subscriptionError) {
-        console.log("[v0] Subscription query error:", subscriptionError)
         if (isMountedRef.current) {
           setSubscriptionPlan("free")
           setSubscription(null)
@@ -93,7 +90,6 @@ export function useAuthState(): AuthState {
 
       // No active subscription found
       if (!subscriptionsData || subscriptionsData.length === 0) {
-        console.log("[v0] No active subscription found")
         if (isMountedRef.current) {
           setSubscriptionPlan("free")
           setSubscription(null)
@@ -105,7 +101,6 @@ export function useAuthState(): AuthState {
       const expiresAt = subscriptionData?.current_period_end ? new Date(subscriptionData.current_period_end) : null
 
       if (expiresAt && expiresAt <= new Date()) {
-        console.log("[v0] Subscription expired")
         if (isMountedRef.current) {
           setSubscriptionPlan("free")
           setSubscription(null)
@@ -114,7 +109,6 @@ export function useAuthState(): AuthState {
       }
 
       if (subscriptionData && subscriptionData.plan_id) {
-        console.log("[v0] Fetching plan for id:", subscriptionData.plan_id)
         
         const { data: planData, error: planError } = await supabase
           .from("subscription_plans")
@@ -123,7 +117,6 @@ export function useAuthState(): AuthState {
           .limit(1)
 
         if (!planError && planData && planData.length > 0 && isMountedRef.current) {
-          console.log("[v0] ✅ Plan found:", planData[0].slug)
           setSubscriptionPlan(planData[0].slug as SubscriptionPlan)
           setSubscription(subscriptionData)
           return
@@ -131,7 +124,6 @@ export function useAuthState(): AuthState {
       }
       
       if (isMountedRef.current) {
-        console.log("[v0] No plan data found")
         setSubscriptionPlan("free")
         setSubscription(null)
       }
@@ -156,30 +148,25 @@ export function useAuthState(): AuthState {
         if (!isMountedRef.current) return
 
         if (error || !session?.user?.email) {
-          console.log("[v0] No session found")
           if (isMountedRef.current) setIsLoading(false)
           return
         }
 
-        console.log("[v0] Session found:", session.user.email)
         setEmail(session.user.email)
         setSession(session)
         
         // Set loading to false immediately - subscription will load in background
         if (isMountedRef.current) {
-          console.log("[v0] Setting isLoading to false (session verified)")
           setIsLoading(false)
         }
 
         // Fetch subscription in background without blocking
-        console.log("[v0] Starting subscription fetch in background...")
         fetchSubscription(session.user.id).catch(err => {
           console.error("[v0] Background subscription fetch error:", err)
         })
       } catch (error) {
         console.error("[v0] Session check error:", error)
         if (isMountedRef.current) {
-          console.log("[v0] Setting isLoading to false (error)")
           setIsLoading(false)
         }
       }
@@ -190,7 +177,6 @@ export function useAuthState(): AuthState {
     // Set a max timeout of 3 seconds - if we're still loading after 3s, force it to false
     timeoutId = setTimeout(() => {
       if (isMountedRef.current && isLoading) {
-        console.log("[v0] AUTH TIMEOUT: Setting isLoading to false after 3 seconds")
         setIsLoading(false)
       }
     }, 3000)
@@ -200,7 +186,6 @@ export function useAuthState(): AuthState {
       async (event: AuthChangeEvent, session: Session | null) => {
         if (!isMountedRef.current) return
 
-        console.log("[v0] Auth change:", event, session?.user?.email)
         
         if (session?.user?.email) {
           setEmail(session.user.email)
@@ -210,7 +195,6 @@ export function useAuthState(): AuthState {
             setIsLoading(false)
           }
           // Fetch subscription and phone verification in background
-          console.log("[v0] onAuthStateChange: Fetching subscription and phone verification...")
           fetchSubscription(session.user.id).catch(err => {
             console.error("[v0] Auth change subscription fetch error:", err)
           })
@@ -228,7 +212,6 @@ export function useAuthState(): AuthState {
     )
 
     return () => {
-      console.log("[v0] useAuth cleanup")
       isMountedRef.current = false
       clearTimeout(timeoutId)
       if (subscription) subscription.unsubscribe()
