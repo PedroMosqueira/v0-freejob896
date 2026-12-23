@@ -83,8 +83,10 @@ export default function TermsPage() {
           </li>
           <li>
             Pelo Código de Defesa do Consumidor (art. 49), quem contrata pela internet pode desistir em até 7 dias da
-            primeira contratação e receber o valor de volta. Para isso, fale com o <Link href="/suporte">suporte</Link>{" "}
-            dentro desse prazo.
+            primeira contratação e receber todo o valor de volta. Basta clicar em &quot;Cancelar assinatura&quot; em{" "}
+            <Link href="/planos">/planos</Link> e escolher &quot;Desistir e receber reembolso&quot;. O plano é encerrado na
+            hora e o estorno vai para o mesmo cartão, em até 10 dias úteis conforme o banco. Se tiver qualquer problema,
+            fale com o <Link href="/suporte">suporte</Link>.
           </li>
           <li>Fora desse prazo não há reembolso proporcional de períodos já pagos.</li>
           <li>Podemos alterar preços e recursos dos planos. Mudanças de preço valem só a partir da renovação seguinte e serão avisadas com antecedência.</li>
