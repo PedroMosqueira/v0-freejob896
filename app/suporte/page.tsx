@@ -18,7 +18,7 @@ const FAQ = [
   {
     question: "Posso pedir reembolso?",
     answer:
-      "Sim, em até 7 dias da primeira contratação de um plano (direito de arrependimento do Código de Defesa do Consumidor). Fale com a gente por e-mail ou WhatsApp dentro desse prazo.",
+      "Sim, em até 7 dias da primeira contratação de um plano (direito de arrependimento do Código de Defesa do Consumidor). Em Planos, clique em Cancelar assinatura e escolha Desistir e receber reembolso: o valor volta inteiro para o seu cartão em até 10 dias úteis.",
   },
   {
     question: "O profissional não apareceu ou o serviço teve problema. O que faço?",
