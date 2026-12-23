@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js"
 import { buildNotificationUrl, safeSendPush } from "@/lib/push-notifications-server"
 import { sendNotificationEmail } from "@/lib/email-notifications"
 import { FEATURES } from "@/lib/feature-flags"
+import { MINIMUM_BID } from "@/lib/pricing"
 import type {
   Need,
   NewNeedInput,
@@ -1890,6 +1891,7 @@ async function insertNotificationRow(
 }
 
 const MAX_EXPENSE_ITEM = 50000
+const MAX_BID_AMOUNT = 1_000_000
 
 function normalizeBidExpenses(
   raw: { materials: number; travel: number } | null | undefined,
@@ -1908,28 +1910,49 @@ function normalizeBidExpenses(
 
 export async function sendBidToChat({
   needId,
-  professionalEmail,
-  requesterEmail,
+  professionalEmail: clientProfessionalEmail,
   bidAmount: serviceAmount,
   expenses: rawExpenses,
 }: {
   needId: string
   professionalEmail: string
-  requesterEmail: string
+  /** Ignored: the requester is read from the need on the server. */
+  requesterEmail?: string
   bidAmount: number
   expenses?: { materials: number; travel: number } | null
 }) {
   const supabase = await createSupabaseServerClient()
   const now = new Date().toISOString()
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user?.email || user.email.toLowerCase() !== String(clientProfessionalEmail || "").toLowerCase()) {
+    throw new Error("Faça login para enviar um lance.")
+  }
+  const professionalEmail = user.email
+
+  const parsedServiceAmount = Number(serviceAmount)
+  if (!Number.isFinite(parsedServiceAmount) || parsedServiceAmount < MINIMUM_BID || parsedServiceAmount > MAX_BID_AMOUNT) {
+    throw new Error(`O lance precisa ser de pelo menos R$ ${MINIMUM_BID.toFixed(2)}.`)
+  }
+
   const expenses = normalizeBidExpenses(rawExpenses)
   const expensesTotal = expenses ? expenses.materials + expenses.travel : 0
   // bid_amount stays the amount the requester pays, so acceptance and payment flows are unchanged.
-  const bidAmount = Math.round((serviceAmount + expensesTotal) * 100) / 100
+  const bidAmount = Math.round((parsedServiceAmount + expensesTotal) * 100) / 100
 
-  const { data: needRow } = await supabase.from("needs").select("status").eq("id", needId).maybeSingle()
+  const { data: needRow } = await supabase
+    .from("needs")
+    .select("status, requester_email")
+    .eq("id", needId)
+    .maybeSingle()
   if (!needRow || needRow.status !== "aberto") {
     throw new Error("Este pedido não está mais aberto para lances.")
+  }
+  const requesterEmail = String(needRow.requester_email || "")
+  if (requesterEmail.toLowerCase() === professionalEmail.toLowerCase()) {
+    throw new Error("Você não pode enviar lance no seu próprio pedido.")
   }
 
   await assertSlotAvailableForNeed({ professionalEmail, needId })
@@ -1986,7 +2009,11 @@ export async function sendBidToChat({
 
   // Cancel any previous bid messages from this professional
   const updatedMessages = currentMessages.map((msg) => {
-    if (msg.type === "bid" && msg.email === professionalEmail && msg.metadata?.status === "pending") {
+    if (
+      msg.type === "bid" &&
+      msg.email?.toLowerCase() === professionalEmail.toLowerCase() &&
+      msg.metadata?.status === "pending"
+    ) {
       return {
         ...msg,
         metadata: {
