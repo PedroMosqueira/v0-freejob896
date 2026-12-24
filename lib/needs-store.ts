@@ -1448,7 +1448,11 @@ export async function professionalRespondToVisit(params: {
 
       const { error: updateProposalError } = await supabase
         .from("need_proposals")
-        .update({ status: "declined_by_professional", cancelled_at: new Date().toISOString() })
+        .update({
+          status: "declined_by_professional",
+          cancelled_at: new Date().toISOString(),
+          cancel_kind: "after_visit",
+        })
         .eq("need_id", needId)
         .eq("professional_email", professionalEmail)
         .in("status", ["pending", "accepted_by_requester"])
@@ -1582,7 +1586,11 @@ export async function professionalCancelService(params: {
     // Also closes their original pending interest/bid so it stops holding a slot.
     const { error: updateProposalError } = await supabase
       .from("need_proposals")
-      .update({ status: "declined_by_professional", cancelled_at: new Date().toISOString() })
+      .update({
+        status: "declined_by_professional",
+        cancelled_at: new Date().toISOString(),
+        cancel_kind: "after_chosen",
+      })
       .eq("need_id", params.needId)
       .eq("professional_email", professionalEmail)
       .in("status", ["pending", "accepted_by_requester", "accepted_by_professional"])
