@@ -129,16 +129,22 @@ function slotStateFor(
   return { kind: "free" }
 }
 
+interface NeedSlot {
+  needId: string
+  title: string
+  needStatus: string | undefined
+  state: SlotState
+  proposals: ProposalRow[]
+  cancelContext: RequesterCancelContext
+}
+
 /**
- * Counts slots per service (need), not per proposal: interest, visit and bid
- * proposals on the same request occupy a single slot. Uses the service role
- * because RLS on needs would hide rows; always scoped to one professional.
- * Throws on database errors so callers never treat a failure as "0 active".
+ * Resolves the slot state of every request this professional engaged with. Uses the service role because RLS
+ * on needs would hide rows; always scoped to one professional. Throws on database errors so callers never
+ * treat a failure as "0 active".
  */
-export async function getActiveInterestsSummary(professionalEmail: string): Promise<ActiveInterestsSummary> {
-  const email = professionalEmail.trim().toLowerCase()
-  const empty: ActiveInterestsSummary = { count: 0, heldCount: 0, nextReleaseAt: null, occupiedNeedIds: [] }
-  if (!email) return empty
+async function loadNeedSlots(email: string, now: number): Promise<NeedSlot[]> {
+  if (!email) return []
 
   const supabase = createAdminClient()
 
@@ -148,49 +154,73 @@ export async function getActiveInterestsSummary(professionalEmail: string): Prom
     .ilike("professional_email", email)
 
   if (error) throw new Error(`Failed to load proposals: ${error.message}`)
-  if (!proposals?.length) return empty
+  if (!proposals?.length) return []
 
   const needIds = [...new Set(proposals.map((p) => p.need_id).filter((id): id is string => Boolean(id)))]
-  if (!needIds.length) return empty
+  if (!needIds.length) return []
 
-  const { data: needs, error: needsError } = await supabase.from("needs").select("id, status").in("id", needIds)
+  const { data: needs, error: needsError } = await supabase
+    .from("needs")
+    .select("id, status, title")
+    .in("id", needIds)
   if (needsError) throw new Error(`Failed to load needs: ${needsError.message}`)
 
-  const needStatusById = new Map((needs || []).map((n) => [String(n.id), String(n.status)]))
-  const cancelledNeedIds = needIds.filter((id) => REQUESTER_CANCELLED_NEED_STATUSES.has(needStatusById.get(id) ?? ""))
+  const needById = new Map((needs || []).map((n) => [String(n.id), n]))
+  const cancelledNeedIds = needIds.filter((id) =>
+    REQUESTER_CANCELLED_NEED_STATUSES.has(String(needById.get(id)?.status ?? "")),
+  )
   const [viewedCancelledNeedIds, acceptedCancelledNeedIds] = await Promise.all([
     loadRequesterViewedNeedIds(supabase, email, cancelledNeedIds),
     loadNeedIdsWithAcceptedProfessional(supabase, cancelledNeedIds),
   ])
-  const now = Date.now()
-  const stateByNeed = new Map<string, SlotState>()
+
+  const slotByNeed = new Map<string, NeedSlot>()
 
   for (const proposal of proposals as ProposalRow[]) {
     if (!proposal.need_id) continue
     const needId = String(proposal.need_id)
-    const next = slotStateFor(proposal, needStatusById.get(needId), now, {
+    const need = needById.get(needId)
+    const needStatus = need ? String(need.status) : undefined
+    const cancelContext = {
       requesterViewedChat: viewedCancelledNeedIds.has(needId),
       someoneWasAccepted: acceptedCancelledNeedIds.has(needId),
-    })
-    const current = stateByNeed.get(needId) ?? { kind: "free" }
+    }
+    const slot = slotByNeed.get(needId) ?? {
+      needId,
+      title: String(need?.title ?? "Pedido"),
+      needStatus,
+      state: { kind: "free" } as SlotState,
+      proposals: [],
+      cancelContext,
+    }
+    slot.proposals.push(proposal)
+    slotByNeed.set(needId, slot)
 
-    if (current.kind === "active" || next.kind === "free") {
-      if (!stateByNeed.has(needId)) stateByNeed.set(needId, current)
-      continue
-    }
+    const next = slotStateFor(proposal, needStatus, now, cancelContext)
+    const current = slot.state
+    // Interest, visit and bid proposals on the same request share one slot; the strongest state wins.
+    if (current.kind === "active" || next.kind === "free") continue
     if (next.kind === "active" || current.kind === "free") {
-      stateByNeed.set(needId, next)
+      slot.state = next
       continue
     }
-    stateByNeed.set(needId, { kind: "held", until: Math.max(current.until, next.until) })
+    slot.state = { kind: "held", until: Math.max(current.until, next.until) }
   }
+
+  return [...slotByNeed.values()]
+}
+
+/** Counts slots per service (need), not per proposal. */
+export async function getActiveInterestsSummary(professionalEmail: string): Promise<ActiveInterestsSummary> {
+  const email = professionalEmail.trim().toLowerCase()
+  const slots = await loadNeedSlots(email, Date.now())
 
   let count = 0
   let heldCount = 0
   let nextRelease: number | null = null
   const occupiedNeedIds: string[] = []
 
-  for (const [needId, state] of stateByNeed) {
+  for (const { needId, state } of slots) {
     if (state.kind === "free") continue
     count++
     occupiedNeedIds.push(needId)
@@ -206,6 +236,106 @@ export async function getActiveInterestsSummary(professionalEmail: string): Prom
     nextReleaseAt: nextRelease === null ? null : new Date(nextRelease).toISOString(),
     occupiedNeedIds,
   }
+}
+
+export type InterestStatementKind = "active" | "held" | "released"
+
+export interface InterestStatementEntry {
+  needId: string
+  title: string
+  kind: InterestStatementKind
+  /** Plain-language explanation of why the slot is in this state. */
+  reason: string
+  /** Most recent activity on this request (interest sent or cancellation). */
+  at: string | null
+  /** When a held slot is released. */
+  releaseAt: string | null
+}
+
+const COMPLETED_NEED_STATUSES = new Set(["concluido", "completed"])
+const STATEMENT_LIMIT = 30
+
+function latestActivity(proposals: ProposalRow[]): string | null {
+  let latest: number | null = null
+  for (const p of proposals) {
+    for (const value of [p.created_at, p.cancelled_at, p.reconfirm_requested_at]) {
+      const time = value ? Date.parse(value) : Number.NaN
+      if (!Number.isNaN(time) && (latest === null || time > latest)) latest = time
+    }
+  }
+  return latest === null ? null : new Date(latest).toISOString()
+}
+
+function describeSlot(slot: NeedSlot): Omit<InterestStatementEntry, "needId" | "title" | "at"> {
+  const { state, needStatus, proposals, cancelContext } = slot
+  const statuses = new Set(proposals.map((p) => String(p.status ?? "")))
+  const wasAccepted = [...statuses].some((s) => ACCEPTED_STATUSES.has(s))
+  const professionalCancelled = [...statuses].some((s) => PROFESSIONAL_CANCELLED_STATUSES.has(s))
+
+  if (state.kind === "active") {
+    return {
+      kind: "active",
+      reason:
+        needStatus && OPEN_NEED_STATUSES.has(needStatus)
+          ? "Interesse enviado. Ocupa a vaga enquanto o cliente decide."
+          : "Você foi escolhido. Ocupa a vaga até concluir o serviço.",
+      releaseAt: null,
+    }
+  }
+
+  if (state.kind === "held") {
+    const releaseAt = new Date(state.until).toISOString()
+    return {
+      kind: "held",
+      reason:
+        needStatus && REQUESTER_CANCELLED_NEED_STATUSES.has(needStatus) && !professionalCancelled
+          ? "O cliente cancelou o pedido depois de abrir o chat. A vaga volta 2h após seu interesse."
+          : "Você cancelou. A vaga fica retida por 2h.",
+      releaseAt,
+    }
+  }
+
+  const released = (reason: string) => ({ kind: "released" as const, reason, releaseAt: null })
+
+  if (statuses.has("completed") || (wasAccepted && needStatus && COMPLETED_NEED_STATUSES.has(needStatus))) {
+    return released("Serviço concluído. Vaga liberada.")
+  }
+  if (wasAccepted && needStatus === "aguardando_avaliacao") {
+    return released("Você marcou o serviço como feito. Vaga liberada enquanto o cliente avalia.")
+  }
+  if (professionalCancelled) return released("Você cancelou. A vaga foi liberada depois de 2h.")
+  if (statuses.has("cancelled_by_requester")) return released("O cliente cancelou a execução com você. Vaga liberada na hora.")
+  if (proposals.some((p) => p.reconfirm_requested_at) && needStatus && OPEN_NEED_STATUSES.has(needStatus)) {
+    return released("Pedido reaberto. Reconfirme seu interesse para voltar a concorrer.")
+  }
+  if (statuses.has("declined_by_requester")) return released("O cliente recusou sua proposta. Vaga liberada.")
+  if (needStatus && REQUESTER_CANCELLED_NEED_STATUSES.has(needStatus)) {
+    if (cancelContext.someoneWasAccepted && !wasAccepted) {
+      return released("O cliente escolheu outro profissional. Vaga liberada.")
+    }
+    return released(
+      cancelContext.requesterViewedChat
+        ? "O cliente cancelou o pedido. A vaga foi liberada 2h após seu interesse."
+        : "O cliente cancelou o pedido antes de abrir o chat. Vaga liberada na hora.",
+    )
+  }
+  if (needStatus && !OPEN_NEED_STATUSES.has(needStatus) && !wasAccepted) {
+    return released("O cliente escolheu outro profissional. Vaga liberada.")
+  }
+  if (!needStatus) return released("O pedido foi removido. Vaga liberada.")
+  return released("Vaga liberada.")
+}
+
+/** What happened to each slot, occupied ones first, then the most recent releases. */
+export async function getInterestStatement(professionalEmail: string): Promise<InterestStatementEntry[]> {
+  const email = professionalEmail.trim().toLowerCase()
+  const slots = await loadNeedSlots(email, Date.now())
+  const rank: Record<InterestStatementKind, number> = { active: 0, held: 1, released: 2 }
+
+  return slots
+    .map((slot) => ({ needId: slot.needId, title: slot.title, at: latestActivity(slot.proposals), ...describeSlot(slot) }))
+    .sort((a, b) => rank[a.kind] - rank[b.kind] || (b.at ?? "").localeCompare(a.at ?? ""))
+    .slice(0, STATEMENT_LIMIT)
 }
 
 export async function getActiveInterestsCount(professionalEmail: string): Promise<number> {
