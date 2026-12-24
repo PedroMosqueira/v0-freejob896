@@ -141,7 +141,8 @@ export async function processStaleNeeds(supabase: SupabaseClient) {
       notify(
         need.requester_email,
         need.id,
-        "reminder",
+        // notifications.type has a CHECK constraint; "cancellation" is the closest allowed value.
+        "cancellation",
         "Você ainda precisa deste serviço?",
         `"${need.title}" está há ${DEADLINES.STALE_NEED_IDLE_DAYS} dias sem novidades. Confirme em até ${DEADLINES.STALE_NEED_REPLY_DAYS} dias que ainda precisa, ou o pedido será encerrado.`,
         true,
