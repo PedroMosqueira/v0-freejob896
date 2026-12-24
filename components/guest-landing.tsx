@@ -9,9 +9,15 @@ import { AuthForm } from "@/components/auth-form"
 import { RequestFormAIChat } from "@/components/request-form-ai-chat"
 import { GuestNeedsPreview } from "@/components/guest-needs-preview"
 import { ChatLoginPrompt } from "@/components/chat-login-prompt"
+import RequestForm from "@/components/request-form"
 import { savePendingInterest, savePendingRequest, type PendingRequestRef } from "@/lib/pending-request"
 
-type View = "inicio" | "solicitar" | "entrar"
+type View = "inicio" | "solicitar" | "formulario" | "entrar"
+
+function initialView(): View {
+  if (typeof window === "undefined") return "inicio"
+  return new URLSearchParams(window.location.search).get("entrar") === "1" ? "entrar" : "inicio"
+}
 
 interface LoginContext {
   title: string
@@ -22,7 +28,7 @@ const TEXT_SHADOW = "[text-shadow:0_2px_4px_rgba(0,0,0,0.85),0_4px_16px_rgba(0,0
 const PANEL_SHADOW = "shadow-[0_12px_40px_rgba(0,0,0,0.65),0_2px_8px_rgba(0,0,0,0.45)]"
 
 export function GuestLanding() {
-  const [view, setView] = useState<View>("inicio")
+  const [view, setView] = useState<View>(initialView)
   const [browseOpen, setBrowseOpen] = useState(false)
   const [expandedCard, setExpandedCard] = useState<"solicitar" | "procurar" | null>(null)
   const [loginContext, setLoginContext] = useState<LoginContext | null>(null)
@@ -57,7 +63,7 @@ export function GuestLanding() {
   }
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] w-full flex-col">
+    <div id="inicio" className="flex min-h-[calc(100vh-4rem)] w-full scroll-mt-4 flex-col">
       <nav aria-label="Acesso" className="pointer-events-auto flex items-center justify-end self-end">
         {view !== "entrar" && (
           <button
@@ -72,7 +78,15 @@ export function GuestLanding() {
       </nav>
 
       <div className="flex w-full flex-1 items-center justify-center py-8">
-      <div className={view === "solicitar" ? "w-full max-w-2xl md:max-w-4xl lg:max-w-5xl" : "w-full max-w-md"}>
+      <div
+        className={
+          view === "solicitar"
+            ? "w-full max-w-2xl md:max-w-4xl lg:max-w-5xl"
+            : view === "formulario"
+              ? "w-full max-w-2xl"
+              : "w-full max-w-md"
+        }
+      >
         <header className="mb-6 flex flex-col items-center gap-3 text-center">
           <Image
             src="/logo.png"
@@ -118,9 +132,38 @@ export function GuestLanding() {
           </div>
         )}
 
-        {view === "solicitar" && (
+        {view === "formulario" && (
           <div className="pointer-events-auto flex flex-col gap-3">
             <BackButton onClick={() => setView("inicio")} />
+            <div className={`rounded-xl ${PANEL_SHADOW}`}>
+              <RequestForm
+                guestMode={{
+                  onSubmit: handleRequestComplete,
+                  onSwitchToChat: () => setView("solicitar"),
+                  afterSubmit: (
+                    <ChatLoginPrompt imagesDropped={imagesDropped} saving={savingDraft} pendingRef={pendingRef} />
+                  ),
+                }}
+              />
+            </div>
+            <p className={`text-center text-xs text-blue-100/80 ${TEXT_SHADOW}`}>
+              Depois de preencher, você entra com Google ou e-mail. Nada é publicado antes disso.
+            </p>
+          </div>
+        )}
+
+        {view === "solicitar" && (
+          <div className="pointer-events-auto flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <BackButton onClick={() => setView("inicio")} />
+              <button
+                type="button"
+                onClick={() => setView("formulario")}
+                className={`rounded-md px-2 py-1 text-sm font-medium text-blue-100 underline-offset-4 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B93FF] ${TEXT_SHADOW}`}
+              >
+                Prefiro usar o formulário
+              </button>
+            </div>
             <div className={`flex h-[min(640px,calc(100vh-14rem))] flex-col rounded-xl ${PANEL_SHADOW}`}>
               <RequestFormAIChat
                 onExtract={() => {}}

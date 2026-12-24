@@ -306,55 +306,55 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
     }
   }, [messages])
 
-  useEffect(() => {
-    async function loadOtherUserProfile() {
-      if (!need) {
-        return
-      }
-
-      const otherUserEmail = need.requesterEmail === currentUserEmail ? need.professionalEmail : need.requesterEmail
-
-      if (!otherUserEmail) {
-        return
-      }
-
-      try {
-        const profile = await getUserProfile(otherUserEmail)
-        if (profile) {
-          setOtherUserProfile({
-            fullName: profile.fullName || otherUserEmail.split("@")[0],
-            photoUrl: profile.photoUrl,
-          })
-        } else {
-          setOtherUserProfile({
-            fullName: otherUserEmail.split("@")[0],
-          })
-        }
-      } catch (error) {
-        console.error("Error loading other user profile:", error)
-        setOtherUserProfile({
-          fullName: otherUserEmail.split("@")[0],
-        })
-      }
-    }
-
-    if (isOpen && need) {
-      loadOtherUserProfile()
-    }
-  }, [isOpen, need, currentUserEmail])
+  const [threadInfoLoaded, setThreadInfoLoaded] = useState(false)
 
   useEffect(() => {
+    let cancelled = false
     async function loadThreadInfo() {
       if (!chatThreadId) return
-
-      const thread = await getChatThreadById(chatThreadId)
-      if (thread) {
-        setChatThreadProfessionalEmail(thread.professionalEmail)
+      try {
+        const thread = await getChatThreadById(chatThreadId)
+        if (!cancelled && thread) setChatThreadProfessionalEmail(thread.professionalEmail)
+      } finally {
+        if (!cancelled) setThreadInfoLoaded(true)
       }
     }
 
     loadThreadInfo()
+    return () => {
+      cancelled = true
+    }
   }, [chatThreadId])
+
+  const isCurrentUserRequester =
+    !!need.requesterEmail && need.requesterEmail.toLowerCase() === currentUserEmail.toLowerCase()
+  // While a request is still open, need.professionalEmail is empty, so the thread says who the other side is.
+  const otherUserEmail = isCurrentUserRequester
+    ? chatThreadProfessionalEmail || need.professionalEmail
+    : need.requesterEmail
+  const otherUserRole = isCurrentUserRequester ? "Profissional" : "Solicitante"
+
+  useEffect(() => {
+    if (!isOpen) return
+    if (!otherUserEmail) {
+      if (threadInfoLoaded) setOtherUserProfile({ fullName: otherUserRole })
+      return
+    }
+
+    let cancelled = false
+    getUserProfile(otherUserEmail)
+      .then((profile) => {
+        if (cancelled) return
+        setOtherUserProfile({ fullName: profile?.fullName || otherUserRole, photoUrl: profile?.photoUrl })
+      })
+      .catch((error) => {
+        console.error("Error loading other user profile:", error)
+        if (!cancelled) setOtherUserProfile({ fullName: otherUserRole })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isOpen, otherUserEmail, otherUserRole, threadInfoLoaded])
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -395,10 +395,6 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
       setIsSending(false)
     }
   }
-
-  const otherUserEmail = need.requesterEmail === currentUserEmail ? need.professionalEmail : need.requesterEmail
-  const isOtherUserProfessional = need.professionalEmail === otherUserEmail
-  const otherUserRole = isOtherUserProfessional ? "Profissional" : "Solicitante"
 
   const otherUserFirstName = otherUserProfile?.fullName ? otherUserProfile.fullName.split(" ")[0] : "Carregando..."
 

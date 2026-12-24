@@ -1,7 +1,13 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
+import useSWR from "swr"
 import { useSearchParams } from "next/navigation"
+import { SimplePageHeader } from "@/components/legal-page"
+import { SiteFooter } from "@/components/site-footer"
+import { getUserProfile } from "@/lib/user-profile"
+import { saveReturnTo } from "@/lib/return-to"
 import { useAuth } from "@/hooks/use-auth"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -27,6 +33,10 @@ export function PlansPageWrapper() {
   const checkoutSessionId = searchParams.get("session_id")
   const pendingNeedId = searchParams.get("need")
   const hasPaidPlan = subscriptionPlan === "simples" || subscriptionPlan === "agencia"
+  const { data: profile } = useSWR(email && !hasPaidPlan ? ["plans-profile", email] : null, () =>
+    getUserProfile(email as string),
+  )
+  const freeRemaining = profile?.freeInterestsRemaining
 
   const handleSubscribe = async (plan: SubscriptionProduct) => {
     if (!email) {
@@ -68,7 +78,9 @@ export function PlansPageWrapper() {
   }
 
   return (
-    <main className="min-h-screen bg-background px-4 py-12 sm:px-6 lg:px-8">
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
+    <SimplePageHeader maxWidthClass="max-w-5xl" />
+    <main className="flex-1 px-4 py-12 sm:px-6 lg:px-8">
       <div className="mx-auto flex max-w-5xl flex-col gap-10">
         <header className="flex flex-col gap-3 text-center">
           <h1 className="text-balance text-4xl font-bold sm:text-5xl">Planos de Assinatura</h1>
@@ -95,10 +107,23 @@ export function PlansPageWrapper() {
             price={0}
             features={FREE_PLAN_FEATURES}
             isCurrent={!hasPaidPlan && Boolean(email)}
+            action={
+              email && !hasPaidPlan && typeof freeRemaining === "number" ? (
+                <p className="rounded-md bg-muted px-3 py-2 text-center text-sm font-medium" role="status">
+                  {freeRemaining === 0
+                    ? `Você já usou as ${FREE_PLAN_RULES.totalProposals} propostas grátis`
+                    : `Restam ${freeRemaining} de ${FREE_PLAN_RULES.totalProposals} propostas grátis`}
+                </p>
+              ) : undefined
+            }
           />
 
           {SUBSCRIPTION_PRODUCTS.map((plan) => {
             const isCurrent = subscriptionPlan === plan.slug
+            const isHighlighted = plan.slug === "agencia"
+            const buttonClass = `w-full font-semibold ${
+              isHighlighted ? "bg-primary text-primary-foreground hover:bg-primary/90" : ""
+            }`
             return (
               <PlanCard
                 key={plan.id}
@@ -106,21 +131,29 @@ export function PlansPageWrapper() {
                 description={plan.description}
                 price={plan.priceInCents / 100}
                 features={plan.features}
-                highlighted={plan.slug === "agencia"}
+                highlighted={isHighlighted}
                 isCurrent={isCurrent}
                 action={
-                  <Button
-                    onClick={() => handleSubscribe(plan)}
-                    disabled={!email || hasPaidPlan || subscribingSlug !== null}
-                    variant={plan.slug === "agencia" ? "default" : "outline"}
-                    className="w-full font-semibold"
-                  >
-                    {isCurrent
-                      ? "Seu plano atual"
-                      : subscribingSlug === plan.slug
-                        ? "Redirecionando..."
-                        : "Assinar"}
-                  </Button>
+                  !email ? (
+                    <Button asChild variant={isHighlighted ? "default" : "outline"} className={buttonClass}>
+                      <Link href="/?entrar=1" onClick={() => saveReturnTo("/planos")}>
+                        Entre para assinar
+                      </Link>
+                    </Button>
+                  ) : hasPaidPlan ? (
+                    <p className="rounded-md bg-muted px-3 py-2 text-center text-sm text-muted-foreground">
+                      {isCurrent ? "Seu plano atual" : "Para trocar de plano, gerencie sua assinatura acima"}
+                    </p>
+                  ) : (
+                    <Button
+                      onClick={() => handleSubscribe(plan)}
+                      disabled={subscribingSlug !== null}
+                      variant={isHighlighted ? "default" : "outline"}
+                      className={buttonClass}
+                    >
+                      {subscribingSlug === plan.slug ? "Redirecionando..." : "Assinar"}
+                    </Button>
+                  )
                 }
               />
             )
@@ -132,6 +165,8 @@ export function PlansPageWrapper() {
         </p>
       </div>
     </main>
+    <SiteFooter />
+    </div>
   )
 }
 

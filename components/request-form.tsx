@@ -2,7 +2,8 @@
 
 import type React from "react"
 import { useState, useRef, useEffect } from "react"
-import { clearPendingRequest, loadPendingRequest } from "@/lib/pending-request"
+import { clearPendingRequest, loadPendingRequest, type PendingRequestInput } from "@/lib/pending-request"
+import { CHAT_DRAFT_KEY, FORM_DRAFT_KEY, clearDraft, loadDraft, saveDraft } from "@/lib/request-drafts"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
@@ -48,14 +49,38 @@ const stateNameToAbbr: Record<string, string> = {
   Tocantins: "TO",
 }
 
-export default function RequestForm() {
+interface FormDraft {
+  title: string
+  description: string
+  category: string
+  isRemote: boolean
+  city: string
+  neighborhood: string
+  state: string
+  cep: string
+  latitude?: number
+  longitude?: number
+}
+
+interface GuestModeOptions {
+  /** Keeps the request for after login, since visitors cannot publish yet. */
+  onSubmit: (info: PendingRequestInput) => Promise<void>
+  onSwitchToChat: () => void
+  afterSubmit: React.ReactNode
+}
+
+export default function RequestForm({
+  onCreated,
+  guestMode,
+}: { onCreated?: (needId: string) => void; guestMode?: GuestModeOptions } = {}) {
   const { email } = useAuth()
   const { toast } = useToast()
   const formRef = useRef<HTMLFormElement>(null)
   const errorBannerRef = useRef<HTMLDivElement>(null)
 
   // AI Chat mode toggle
-  const [useAIChat, setUseAIChat] = useState(true)
+  const [useAIChat, setUseAIChat] = useState(!guestMode)
+  const [guestSubmitted, setGuestSubmitted] = useState(false)
 
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
@@ -84,9 +109,31 @@ export default function RequestForm() {
   const [isLoadingCep, setIsLoadingCep] = useState(false)
   const [restoredDraft, setRestoredDraft] = useState(false)
 
+  const [restoredFormDraft, setRestoredFormDraft] = useState(false)
+  const draftReadyRef = useRef(false)
+
   useEffect(() => {
     const draft = loadPendingRequest()
-    if (!draft) return
+    if (!draft) {
+      const formDraft = loadDraft<FormDraft>(FORM_DRAFT_KEY)
+      if (formDraft) {
+        setTitle(formDraft.title)
+        setDescription(formDraft.description)
+        setCategory(formDraft.category)
+        setIsRemote(formDraft.isRemote)
+        setCity(formDraft.city)
+        setNeighborhood(formDraft.neighborhood)
+        setState(formDraft.state)
+        setCep(formDraft.cep)
+        setLatitude(formDraft.latitude)
+        setLongitude(formDraft.longitude)
+        setUseAIChat(false)
+        setRestoredFormDraft(true)
+      }
+      draftReadyRef.current = true
+      return
+    }
+    draftReadyRef.current = true
     if (draft.title) setTitle(draft.title)
     if (draft.description) setDescription(draft.description)
     if (draft.category) setCategory(draft.category)
@@ -101,6 +148,45 @@ export default function RequestForm() {
     setUseAIChat(false)
     setRestoredDraft(true)
   }, [])
+
+  // Photos are left out: blob URLs do not survive a reload.
+  useEffect(() => {
+    if (!draftReadyRef.current || useAIChat) return
+    if (!title.trim() && !description.trim()) {
+      clearDraft(FORM_DRAFT_KEY)
+      return
+    }
+    const timer = setTimeout(() => {
+      saveDraft<FormDraft>(FORM_DRAFT_KEY, {
+        title,
+        description,
+        category,
+        isRemote,
+        city,
+        neighborhood,
+        state,
+        cep,
+        latitude,
+        longitude,
+      })
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [useAIChat, title, description, category, isRemote, city, neighborhood, state, cep, latitude, longitude])
+
+  const resetFields = () => {
+    setTitle("")
+    setDescription("")
+    setCategory("")
+    setIsRemote(false)
+    setCity("")
+    setNeighborhood("")
+    setState("")
+    setImagePreviews([])
+    setLatitude(undefined)
+    setLongitude(undefined)
+    setCep("")
+    setErrors({})
+  }
 
   // Validation errors state
   const [errors, setErrors] = useState<{
@@ -279,6 +365,40 @@ export default function RequestForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
+    if (!email && guestMode) {
+      if (!validateForm()) {
+        errorBannerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+        return
+      }
+      setIsSubmitting(true)
+      try {
+        const images = await Promise.all(
+          imagePreviews.map(async (url, index) => {
+            const blob = await (await fetch(url)).blob()
+            return new File([blob], `photo-${index}.jpg`, { type: blob.type || "image/jpeg" })
+          }),
+        ).catch(() => [] as File[])
+        await guestMode.onSubmit({
+          title,
+          description: description || undefined,
+          category,
+          city,
+          state,
+          neighborhood: neighborhood || undefined,
+          latitude,
+          longitude,
+          isRemote,
+          images,
+        })
+        clearDraft(FORM_DRAFT_KEY)
+        setRestoredFormDraft(false)
+        setGuestSubmitted(true)
+      } finally {
+        setIsSubmitting(false)
+      }
+      return
+    }
+
     if (!email) {
       toast({
         title: "Erro de autenticação",
@@ -370,28 +490,21 @@ export default function RequestForm() {
         isRemote,
       }
 
-      await addNeed(newNeed)
-      setIsRemote(false)
+      const created = await addNeed(newNeed)
       clearPendingRequest()
+      clearDraft(FORM_DRAFT_KEY)
+      clearDraft(CHAT_DRAFT_KEY)
       setRestoredDraft(false)
+      setRestoredFormDraft(false)
 
       toast({
-        title: "Sucesso!",
-        description: "Seu pedido foi adicionado com sucesso.",
+        title: "Pedido publicado!",
+        description: "Os profissionais da sua região já podem ver e enviar propostas.",
         variant: "success",
       })
 
-      setTitle("")
-      setDescription("")
-      setCategory("")
-      setCity("")
-      setNeighborhood("")
-      setState("")
-      setImagePreviews([])
-      setLatitude(undefined)
-      setLongitude(undefined)
-      setCep("")
-      setErrors({})
+      resetFields()
+      if (created?.id) onCreated?.(created.id)
     } catch (error) {
       console.error("Failed to add need:", error)
       toast({
@@ -546,11 +659,11 @@ export default function RequestForm() {
               >
                 Prefiro usar o formulário
               </Button>
-            ) : (
+            ) : guestSubmitted ? null : (
               <Button
                 type="button"
                 size="sm"
-                onClick={() => setUseAIChat(true)}
+                onClick={() => (guestMode ? guestMode.onSwitchToChat() : setUseAIChat(true))}
                 className="bg-blue-600 font-semibold text-white hover:bg-blue-700"
               >
                 Voltar ao chat
@@ -564,6 +677,10 @@ export default function RequestForm() {
             <div className="h-[min(640px,calc(100vh-14rem))] min-h-[440px]">
             <RequestFormAIChat
               onExtract={(info) => {
+                if (Object.keys(info).length === 0) {
+                  resetFields()
+                  return
+                }
                 if (info.title) setTitle(info.title)
                 if (info.description) setDescription(info.description)
                 if (info.category) setCategory(info.category)
@@ -601,8 +718,10 @@ export default function RequestForm() {
             </div>
           )}
 
+          {guestSubmitted && guestMode?.afterSubmit}
+
           {/* Traditional Form Mode */}
-          {!useAIChat && (
+          {!useAIChat && !guestSubmitted && (
             <>
               {restoredDraft && (
                 <div
@@ -635,6 +754,29 @@ export default function RequestForm() {
                     }}
                   >
                     Descartar
+                  </Button>
+                </div>
+              )}
+              {restoredFormDraft && !restoredDraft && (
+                <div
+                  role="status"
+                  className="mb-6 flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-900 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-100 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <p className="text-sm leading-relaxed">
+                    Continuando o rascunho que você começou. Fotos precisam ser adicionadas de novo.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="w-fit flex-shrink-0"
+                    onClick={() => {
+                      clearDraft(FORM_DRAFT_KEY)
+                      setRestoredFormDraft(false)
+                      resetFields()
+                    }}
+                  >
+                    Começar novo
                   </Button>
                 </div>
               )}

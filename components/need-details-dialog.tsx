@@ -689,7 +689,11 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
 
   return (
     <>
-      <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      {/* Hidden (not unmounted) while a chat opened from here is showing, so only one modal is on screen. */}
+      <Dialog
+        open={isOpen && !selectedProfessionalChat && !selectedNeedForChatManagement}
+        onOpenChange={(open) => !open && onClose()}
+      >
         <DialogContent className="w-[95vw] sm:max-w-[380px] md:max-w-[420px] lg:max-w-[450px] flex flex-col max-h-[90vh] md:max-h-[85vh] lg:max-h-[80vh] p-0 gap-0 overflow-y-auto [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-gray-300 dark:[&::-webkit-scrollbar-thumb]:bg-gray-600 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-gray-400 dark:[&::-webkit-scrollbar-thumb]:hover:bg-gray-500">
           {currentNeed.images && currentNeed.images.length > 0 && (
             <div className="relative w-full h-[380px] sm:h-[380px] md:h-[420px] lg:h-[450px] bg-gray-100 dark:bg-gray-800 flex-shrink-0 overflow-hidden">
@@ -911,19 +915,14 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
                                     <p className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
                                       Resumo de Valores:
                                     </p>
-                                    <div className="space-y-1.5 text-xs">
-                                      <div className="flex justify-between pb-1.5 border-b border-gray-200 dark:border-gray-600">
-                                        <span className="text-gray-600 dark:text-gray-400">Profissional recebe:</span>
-                                        <span className="font-semibold text-green-600 dark:text-green-400">
-                                          {formatCurrency(proposal.bid_amount)}
-                                        </span>
-                                      </div>
-                                      <div className="flex justify-between font-bold pt-1.5">
-                                        <span className="text-gray-700 dark:text-gray-300">Você pagará:</span>
+                                    <div className="flex flex-col gap-1 text-xs">
+                                      <div className="flex justify-between font-bold">
+                                        <span className="text-gray-700 dark:text-gray-300">Valor combinado:</span>
                                         <span className="text-blue-600 dark:text-blue-400">
                                           {formatCurrency(proposal.bid_amount)}
                                         </span>
                                       </div>
+                                      <p className="text-gray-600 dark:text-gray-400">Pago diretamente ao profissional.</p>
                                     </div>
                                   </div>
                                 )}
@@ -1014,19 +1013,14 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
                               </div>
 
                               {proposal.bid_amount && (
-                                <div className="space-y-1.5 text-xs bg-gray-50 dark:bg-gray-700 p-2 rounded">
-                                  <div className="flex justify-between text-gray-600 dark:text-gray-400">
-                                    <span>Profissional recebe:</span>
-                                    <span className="font-semibold text-green-600 dark:text-green-400">
-                                      {formatCurrency(proposal.bid_amount)}
-                                    </span>
-                                  </div>
-                                  <div className="flex justify-between font-semibold border-t border-gray-200 dark:border-gray-600 pt-1">
-                                    <span className="text-gray-700 dark:text-gray-300">Você paga:</span>
+                                <div className="flex flex-col gap-1 text-xs bg-gray-50 dark:bg-gray-700 p-2 rounded">
+                                  <div className="flex justify-between font-semibold">
+                                    <span className="text-gray-700 dark:text-gray-300">Valor combinado:</span>
                                     <span className="text-blue-600 dark:text-blue-400">
                                       {formatCurrency(proposal.bid_amount)}
                                     </span>
                                   </div>
+                                  <p className="text-gray-600 dark:text-gray-400">Pago diretamente ao profissional.</p>
                                 </div>
                               )}
 
@@ -1127,17 +1121,14 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
                             className="w-full px-3 py-2 text-sm border rounded dark:bg-gray-800 dark:border-gray-600 dark:text-gray-100"
                           />
                           {visitBidAmount && Number(visitBidAmount) >= 50 && (
-                            <div className="p-2 bg-blue-50 dark:bg-blue-950 rounded space-y-1 text-xs">
-                              <div className="flex justify-between">
-                                <span>Seu lance:</span>
-                                <span>{formatCurrency(Number(visitBidAmount))}</span>
-                              </div>
-                              <div className="flex justify-between font-semibold border-t border-blue-200 dark:border-blue-800 pt-1">
-                                <span>Cliente pagará:</span>
+                            <div className="p-2 bg-blue-50 dark:bg-blue-950 rounded flex flex-col gap-1 text-xs">
+                              <div className="flex justify-between font-semibold">
+                                <span>Valor da sua proposta:</span>
                                 <span className="text-blue-600 dark:text-blue-400">
                                   {formatCurrency(Number(visitBidAmount))}
                                 </span>
                               </div>
+                              <p className="text-gray-600 dark:text-gray-400">O cliente paga diretamente a você.</p>
                             </div>
                           )}
                         </div>

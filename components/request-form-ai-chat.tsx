@@ -14,6 +14,7 @@ import {
 } from "@/components/request-draft-preview"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { CHAT_DRAFT_KEY, clearDraft, loadDraft, saveDraft } from "@/lib/request-drafts"
 import { ArrowRight, Camera, Check, ClipboardList, Image as ImageIcon, Loader2, Send } from "lucide-react"
 
 interface Message {
@@ -45,6 +46,17 @@ interface ChatProps {
 
 type Step = "describe" | "clarify" | "location" | "photos" | "review"
 
+interface ChatDraft {
+  messages: Message[]
+  step: Step
+  info: Omit<ExtractedInfo, "images">
+}
+
+const INITIAL_MESSAGE: Message = {
+  role: "assistant",
+  content: "Olá! Me conte, do seu jeito, qual serviço você precisa.",
+}
+
 const STEP_PROMPTS: Record<Exclude<Step, "describe" | "clarify">, string> = {
   location: "Onde o serviço vai ser feito?",
   photos:
@@ -67,14 +79,13 @@ export function RequestFormAIChat({
   afterComplete,
   hideEditInForm = false,
 }: ChatProps) {
+  const [restoredDraft, setRestoredDraft] = useState<ChatDraft | null>(() => loadDraft<ChatDraft>(CHAT_DRAFT_KEY))
   const [completed, setCompleted] = useState(false)
-  const [messages, setMessages] = useState<Message[]>([
-    { role: "assistant", content: "Olá! Me conte, do seu jeito, qual serviço você precisa." },
-  ])
+  const [messages, setMessages] = useState<Message[]>(() => restoredDraft?.messages ?? [INITIAL_MESSAGE])
   const [input, setInput] = useState("")
   const [loading, setLoading] = useState(false)
-  const [step, setStep] = useState<Step>("describe")
-  const [extractedInfo, setExtractedInfo] = useState<ExtractedInfo>({})
+  const [step, setStep] = useState<Step>(() => restoredDraft?.step ?? "describe")
+  const [extractedInfo, setExtractedInfo] = useState<ExtractedInfo>(() => restoredDraft?.info ?? {})
   const [photos, setPhotos] = useState<File[]>([])
   const [isLocating, setIsLocating] = useState(false)
   const [locationError, setLocationError] = useState<string | null>(null)
@@ -89,9 +100,9 @@ export function RequestFormAIChat({
   const capturedBatchRef = useRef<File[]>([])
 
   // Refs hold the latest values so async handlers (AI, geolocation, compression) never act on stale state.
-  const infoRef = useRef<ExtractedInfo>({})
+  const infoRef = useRef<ExtractedInfo>(extractedInfo)
   const photosRef = useRef<File[]>([])
-  const stepRef = useRef<Step>("describe")
+  const stepRef = useRef<Step>(step)
   // Fields the user corrected by hand in the preview win over later AI rewrites.
   const manualFieldsRef = useRef(new Set<keyof ExtractedInfo>())
 
@@ -100,6 +111,40 @@ export function RequestFormAIChat({
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" })
   }, [messages, step, loading, completed])
+
+  // Photos are not kept: they are too large for browser storage.
+  useEffect(() => {
+    if (completed) {
+      clearDraft(CHAT_DRAFT_KEY)
+      return
+    }
+    if (messages.length <= 1) return
+    const { images: _images, ...info } = extractedInfo
+    saveDraft<ChatDraft>(CHAT_DRAFT_KEY, { messages, step, info })
+  }, [messages, step, extractedInfo, completed])
+
+  // Restoring is a one-time read, so the parent form needs the restored fields too.
+  useEffect(() => {
+    if (restoredDraft) onExtract(restoredDraft.info)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const startOver = () => {
+    clearDraft(CHAT_DRAFT_KEY)
+    setRestoredDraft(null)
+    manualFieldsRef.current.clear()
+    infoRef.current = {}
+    photosRef.current = []
+    stepRef.current = "describe"
+    setExtractedInfo({})
+    setPhotos([])
+    setStep("describe")
+    setMessages([INITIAL_MESSAGE])
+    setInput("")
+    setLocationError(null)
+    setShowMobilePreview(false)
+    onExtract({})
+  }
 
   const updateInfo = (patch: Partial<ExtractedInfo>) => {
     const updated = { ...infoRef.current, ...patch }
@@ -324,6 +369,22 @@ export function RequestFormAIChat({
             </span>
             <span className="shrink-0 text-xs text-blue-700">Ver prévia</span>
           </button>
+        )}
+
+        {restoredDraft && !completed && (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900"
+          >
+            <span className="leading-snug">Continuando o pedido que você começou.</span>
+            <button
+              type="button"
+              onClick={startOver}
+              className="shrink-0 rounded-md px-2 py-1 text-xs font-semibold text-amber-900 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+            >
+              Começar novo
+            </button>
+          </div>
         )}
 
         <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">

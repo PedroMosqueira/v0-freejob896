@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import type { PublicNeedPreview } from "@/app/api/public/needs/route"
 import { getCategoryImage } from "@/lib/category-images"
+import { SERVICE_CATEGORIES } from "@/lib/service-categories"
 
 function formatLocation(need: PublicNeedPreview) {
   const place = [need.neighborhood, need.city].filter(Boolean).join(", ")
@@ -106,6 +107,37 @@ function NeedsList({
         {Array.from({ length: 3 }).map((_, index) => (
           <div key={index} className="h-28 w-full animate-pulse rounded-xl bg-muted" />
         ))}
+      </div>
+    )
+  }
+
+  if (!error && needs.length === 0 && !category) {
+    return (
+      <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4">
+        <div className="flex flex-col gap-1">
+          <p className="text-sm font-semibold text-card-foreground">Os pedidos abertos aparecem aqui</p>
+          <p className="text-sm leading-relaxed text-muted-foreground text-pretty">
+            Agora não há nenhum aberto. Crie sua conta, escolha o que você faz e receba um aviso quando surgir um
+            pedido perto de você.
+          </p>
+        </div>
+        <div className="flex flex-col gap-2">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Categorias atendidas</p>
+          <ul className="flex flex-wrap gap-1.5">
+            {SERVICE_CATEGORIES.filter((name) => name !== "Outros").map((name) => (
+              <li key={name}>
+                <Badge variant="secondary" className="text-xs font-medium">
+                  {name}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <ol className="flex flex-col gap-1.5 text-sm leading-relaxed text-muted-foreground">
+          <li>1. O cliente descreve o serviço e publica o pedido.</li>
+          <li>2. Você vê os pedidos da sua região e demonstra interesse.</li>
+          <li>3. Vocês conversam pelo chat e você envia sua proposta.</li>
+        </ol>
       </div>
     )
   }

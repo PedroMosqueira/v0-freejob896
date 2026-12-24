@@ -3,10 +3,14 @@
 import React from "react"
 import type { ReactElement } from "react"
 import { useState, useEffect, useCallback, useRef } from "react"
-import { Globe } from "lucide-react"
+import { Globe, Loader2, MapPin } from "lucide-react"
 import { Card } from "@/components/ui/card"
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { filterNeeds, getNeed, type Need, type NeedStatus } from "@/lib/needs-store"
+import { filterNeeds, getNeed, listChatThreadsForNeed, type Need, type NeedStatus } from "@/lib/needs-store"
+import ChatDialog from "@/components/chat-dialog"
+import { useToast } from "@/hooks/use-toast"
+import { OPEN_NEED_EVENT, takePendingOpenNeed, type OpenNeedRequest } from "@/lib/open-need"
 import { useAuth } from "@/hooks/use-auth"
 import NeedDetailsDialog from "./need-details-dialog"
 import InterestDialog from "./interest-dialog"
@@ -59,6 +63,10 @@ function SearchRequests({
   const [selectedNeedForDetails, setSelectedNeedForDetails] = useState<Need | null>(null)
   const [selectedNeedForInterest, setSelectedNeedForInterest] = useState<Need | null>(null)
   const [selectedNeedForChatManagement, setSelectedNeedForChatManagement] = useState<Need | null>(null)
+  const [openingNeed, setOpeningNeed] = useState(false)
+  const [chatTarget, setChatTarget] = useState<{ need: Need; threadId: string } | null>(null)
+  const [highlightedNeedId, setHighlightedNeedId] = useState<string | null>(null)
+  const { toast } = useToast()
 
   const [userProfiles, setUserProfiles] = useState<Record<string, string>>({})
 
@@ -409,31 +417,80 @@ function SearchRequests({
     [onShowFiltersChange],
   )
 
+  const emailRef = useRef(email)
+  emailRef.current = email
+
   useEffect(() => {
-    const handleOpenNeed = async (event: any) => {
-      const needId = event.detail
+    let latestRequest = 0
 
-      if (!needId) {
-        return
-      }
-
+    const openRequest = async (request: OpenNeedRequest) => {
+      const requestNumber = ++latestRequest
+      setSelectedNeedForDetails(null)
+      setChatTarget(null)
+      setOpeningNeed(true)
       try {
-        const need = await getNeed(needId)
+        const need = await getNeed(request.needId)
+        if (requestNumber !== latestRequest) return
+        if (!need) {
+          toast({ title: "Pedido não encontrado", description: "Ele pode ter sido removido.", variant: "destructive" })
+          return
+        }
 
-        if (need) {
-          setSelectedNeedForDetails(need)
+        if (request.chat && emailRef.current) {
+          const threads = await listChatThreadsForNeed(request.needId).catch(() => [])
+          if (requestNumber !== latestRequest) return
+          const thread = threads[0]
+          if (thread) {
+            setChatTarget({
+              need: { ...need, professionalEmail: need.professionalEmail || thread.professionalEmail },
+              threadId: thread.id,
+            })
+            return
+          }
+        }
+
+        setSelectedNeedForDetails(need)
+        if (request.highlight) {
+          setHighlightedNeedId(need.id)
+          setTimeout(() => setHighlightedNeedId((current) => (current === need.id ? null : current)), 6000)
         }
       } catch (error) {
         console.error("Error opening need:", error)
+        toast({ title: "Não foi possível abrir o pedido", description: "Tente novamente.", variant: "destructive" })
+      } finally {
+        if (requestNumber === latestRequest) setOpeningNeed(false)
       }
     }
 
-    window.addEventListener("openNeed", handleOpenNeed)
-
-    return () => {
-      window.removeEventListener("openNeed", handleOpenNeed)
+    const handleOpenNeed = () => {
+      const request = takePendingOpenNeed()
+      if (request) void openRequest(request)
     }
-  }, [])
+
+    handleOpenNeed()
+    window.addEventListener(OPEN_NEED_EVENT, handleOpenNeed)
+    return () => {
+      window.removeEventListener(OPEN_NEED_EVENT, handleOpenNeed)
+    }
+  }, [toast])
+
+  // Mirrors the open request in the URL so it can be shared and reopened.
+  const selectedNeedId = selectedNeedForDetails?.id ?? null
+  const urlNeedIdRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!onViewChange || selectedNeedId === urlNeedIdRef.current) return
+    const url = new URL(window.location.href)
+    if (selectedNeedId) {
+      url.searchParams.set("pedido", selectedNeedId)
+      url.searchParams.delete("chat")
+    } else if (url.searchParams.get("pedido") === urlNeedIdRef.current) {
+      // Only clears a ?pedido this list wrote, never one still waiting to be opened.
+      url.searchParams.delete("pedido")
+      url.searchParams.delete("chat")
+    }
+    urlNeedIdRef.current = selectedNeedId
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash)
+  }, [selectedNeedId, onViewChange])
 
   const isNearbyMode = !!userLocation && !showMyRequests && !showMyProfessionalServices
 
@@ -550,7 +607,9 @@ function SearchRequests({
                   return (
                     <React.Fragment key={need.id}>
                       <Card
-                        className="group relative overflow-hidden shadow-md hover:shadow-2xl transition-all duration-500 ease-out cursor-pointer dark:bg-gray-800 dark:border-gray-700 rounded-none border aspect-square p-[1px]"
+                        className={`group relative overflow-hidden shadow-md hover:shadow-2xl transition-all duration-500 ease-out cursor-pointer dark:bg-gray-800 dark:border-gray-700 rounded-none border aspect-square p-[1px] ${
+                          highlightedNeedId === need.id ? "ring-4 ring-blue-500 ring-offset-2 z-10" : ""
+                        }`}
                         onClick={() => setSelectedNeedForDetails(need)}
                       >
                         <div className="relative w-full h-full">
@@ -579,30 +638,28 @@ function SearchRequests({
                               </div>
                             )}
 
-                          <div className="absolute -bottom-px -left-px -right-px h-12 group-hover:h-[33%] bg-gradient-to-t from-gray-900/95 via-gray-800/90 to-transparent dark:from-gray-950/98 dark:via-gray-900/95 backdrop-blur-sm transition-all duration-500 ease-out flex flex-col z-20 p-0">
-                            <div className="px-2 pt-2 pb-1.5">
-                              <h3 className="font-semibold text-sm text-white line-clamp-1">{need.title}</h3>
+                          <div className="absolute -bottom-px -left-px -right-px bg-gradient-to-t from-gray-900/95 via-gray-800/85 to-transparent dark:from-gray-950/98 dark:via-gray-900/90 backdrop-blur-[2px] flex flex-col gap-1 z-20 px-2 pt-6 pb-2">
+                            <h3 className="font-semibold text-sm text-white line-clamp-1">{need.title}</h3>
+                            <p className="flex items-center gap-1 text-[11px] text-gray-200">
+                              <MapPin className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
+                              <span className="line-clamp-1">
+                                {need.isRemote ? "Online" : isInSameCity}
+                                {need.category ? ` · ${need.category}` : ""}
+                              </span>
+                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] ${getStatusBadgeClass(need.status)}`}>
+                                {getNeedStatusLabel(need.status)}
+                              </span>
+                              {hasProposedInterest && (
+                                <span className="text-green-400 font-semibold text-[10px]">Interesse enviado</span>
+                              )}
                             </div>
-
-                            <div className="px-2 pb-2 flex-1 overflow-hidden opacity-0 group-hover:opacity-100 transition-opacity duration-300 delay-100">
-                              <div className="space-y-1.5">
-                                <div className="flex items-center gap-2 text-xs mb-1">
-                                  <span className="text-gray-300 line-clamp-1 text-[11px]">📍 {isInSameCity}</span>
-                                </div>
-                                <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                                  <span
-                                    className={`px-2 py-0.5 rounded-full text-[10px] ${getStatusBadgeClass(need.status)}`}
-                                  >
-                                    {getNeedStatusLabel(need.status)}
-                                  </span>
-                                  {hasProposedInterest && (
-                                    <span className="text-green-400 font-semibold text-[10px]">✓ Interesse</span>
-                                  )}
-                                </div>
-
-                                <p className="text-[12px] text-gray-200 line-clamp-2">{need.description}</p>
-                              </div>
-                            </div>
+                            {need.description && (
+                              <p className="hidden text-[12px] text-gray-200 line-clamp-2 md:group-hover:block">
+                                {need.description}
+                              </p>
+                            )}
                           </div>
                         </div>
                       </Card>
@@ -634,6 +691,27 @@ function SearchRequests({
               isOpen={!!selectedNeedForDetails}
               onClose={() => setSelectedNeedForDetails(null)}
               onStatusUpdate={performSearch}
+            />
+          )}
+
+          <Dialog open={openingNeed} onOpenChange={(open) => !open && setOpeningNeed(false)}>
+            <DialogContent className="flex flex-col items-center justify-center gap-3 py-12 sm:max-w-sm">
+              <DialogTitle className="sr-only">Abrindo pedido</DialogTitle>
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
+              <p className="text-sm text-muted-foreground" role="status">
+                Abrindo...
+              </p>
+            </DialogContent>
+          </Dialog>
+
+          {chatTarget && email && (
+            <ChatDialog
+              need={chatTarget.need}
+              isOpen
+              onClose={() => setChatTarget(null)}
+              currentUserEmail={email}
+              chatThreadId={chatTarget.threadId}
+              onNeedCancelled={() => void performSearch(false, true)}
             />
           )}
 

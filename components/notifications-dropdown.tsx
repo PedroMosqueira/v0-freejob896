@@ -15,7 +15,8 @@ import {
   type Notification,
 } from "@/lib/notifications-store"
 import { useNotifications } from "@/hooks/use-notifications"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
+import { requestOpenNeed } from "@/lib/open-need"
 
 interface NotificationsDropdownProps {
   userEmail: string
@@ -27,6 +28,7 @@ export default function NotificationsDropdown({ userEmail }: NotificationsDropdo
   const [unreadCount, setUnreadCount] = useState(0)
   const [loading, setLoading] = useState(false)
   const router = useRouter()
+  const pathname = usePathname()
 
   useNotifications()
 
@@ -114,19 +116,28 @@ export default function NotificationsDropdown({ userEmail }: NotificationsDropdo
     }
   }
 
-  const handleNotificationClick = async (notification: Notification) => {
-    await handleMarkAsRead(notification.id)
+  const handleNotificationClick = (notification: Notification) => {
     setIsOpen(false)
+    if (!notification.is_read) {
+      setNotifications((current) => current.map((n) => (n.id === notification.id ? { ...n, is_read: true } : n)))
+      setUnreadCount((count) => Math.max(0, count - 1))
+      void markAsRead(notification.id).catch((error) => console.error("Error marking notification as read:", error))
+    }
 
     if (notification.type === "rating") {
       router.push("/profile#avaliacoes")
       return
     }
 
-    if (notification.related_need_id) {
-      const event = new CustomEvent("openNeed", { detail: notification.related_need_id })
-      window.dispatchEvent(event)
+    const needId = notification.related_need_id
+    if (!needId) return
+    const chat = notification.type === "message" || notification.type === "new_message"
+
+    if (pathname !== "/") {
+      router.push(`/?pedido=${encodeURIComponent(needId)}${chat ? "&chat=1" : ""}`)
+      return
     }
+    requestOpenNeed({ needId, chat })
   }
 
   const getNotificationIcon = (type: string) => {

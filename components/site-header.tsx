@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/hooks/use-auth"
 import { MessageCircle, Menu, LogOut, Lock, Plus, Search, Home, Sun, Moon, Heart, FileText, Zap, Download } from "lucide-react"
@@ -36,13 +37,20 @@ interface SiteHeaderProps {
 }
 
 export function SiteHeader({
-  onSolicitarClick,
-  onMeusServicosClick,
-  onMinhasSolicitacoesClick,
+  onSolicitarClick: onSolicitarClickProp,
+  onMeusServicosClick: onMeusServicosClickProp,
+  onMinhasSolicitacoesClick: onMinhasSolicitacoesClickProp,
   onSearchChange,
-  onHomeClick,
+  onHomeClick: onHomeClickProp,
 }: SiteHeaderProps) {
   const { email, logout } = useAuth()
+  const router = useRouter()
+  // Outside the home page there are no tabs to switch, so these go to the matching home URL.
+  const onSolicitarClick = onSolicitarClickProp ?? (() => router.push("/?aba=solicitar"))
+  const onMeusServicosClick = onMeusServicosClickProp ?? (() => router.push("/?aba=meus-servicos"))
+  const onMinhasSolicitacoesClick =
+    onMinhasSolicitacoesClickProp ?? (() => router.push("/?aba=minhas-solicitacoes"))
+  const onHomeClick = onHomeClickProp ?? (() => router.push("/"))
   const [isMyChatsDialogOpen, setIsMyChatsDialogOpen] = useState(false)
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false)
   const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false)

@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useCallback } from "react"
+import { requestOpenNeed } from "@/lib/open-need"
 import { SiteHeader } from "@/components/site-header"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
@@ -21,7 +22,10 @@ import {
   takePendingInterest,
 } from "@/lib/pending-request"
 import { SiteFooter } from "@/components/site-footer"
-import { useSearchParams } from "next/navigation"
+import { ProfileCompletionBanner } from "@/components/profile-completion-banner"
+import { useRouter, useSearchParams } from "next/navigation"
+import { HomeInfoSections } from "@/components/home-info-sections"
+import { takeReturnTo } from "@/lib/return-to"
 import { useToast } from "@/hooks/use-toast"
 
 const AUTH_ERROR_MESSAGES: Record<string, { title: string; description: string }> = {
@@ -44,9 +48,17 @@ const AUTH_ERROR_MESSAGES: Record<string, { title: string; description: string }
   },
 }
 
+const TABS = ["procurar", "solicitar", "minhas-solicitacoes", "meus-servicos"] as const
+type Tab = (typeof TABS)[number]
+
+function tabFromParam(value: string | null | undefined): Tab {
+  return TABS.includes(value as Tab) ? (value as Tab) : "procurar"
+}
+
 export default function Home() {
   const { email: authenticatedEmail, isLoading } = useAuth()
   const searchParams = useSearchParams()
+  const router = useRouter()
   const { toast } = useToast()
   const claimingRef = useRef<string | null>(null)
 
@@ -71,27 +83,63 @@ export default function Home() {
     toast({ title: message.title, description: message.description, variant: "destructive" })
   }, [searchParams, toast])
 
+  const activeTab = tabFromParam(searchParams?.get("aba"))
+
+  // The tab lives in the URL (?aba=...) so links can be shared and the browser Back button moves between tabs.
+  const setActiveTab = useCallback((tab: string, mode: "push" | "replace" = "push") => {
+    const url = new URL(window.location.href)
+    if (tab === "procurar") url.searchParams.delete("aba")
+    else url.searchParams.set("aba", tab)
+    url.searchParams.delete("pedido")
+    url.searchParams.delete("chat")
+    const next = url.pathname + url.search + url.hash
+    if (next === window.location.pathname + window.location.search + window.location.hash) return
+    if (mode === "push") window.history.pushState(null, "", next)
+    else window.history.replaceState(null, "", next)
+  }, [])
+
   useEffect(() => {
     if (!authenticatedEmail) return
+    const returnTo = takeReturnTo()
+    if (returnTo && returnTo !== "/") router.replace(returnTo)
+  }, [authenticatedEmail, router])
 
-    const needId = searchParams?.get("needId") || takePendingInterest()
-    if (needId) {
-      window.dispatchEvent(new CustomEvent("openNeed", { detail: needId }))
+  const openedFromUrlRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!authenticatedEmail) return
+    if (openedFromUrlRef.current === authenticatedEmail) return
+    openedFromUrlRef.current = authenticatedEmail
+
+    const url = new URL(window.location.href)
+    const needId = url.searchParams.get("pedido") || url.searchParams.get("needId") || takePendingInterest()
+    const chat = url.searchParams.get("chat") === "1"
+    if (url.searchParams.has("needId")) {
+      url.searchParams.delete("needId")
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash)
     }
-  }, [searchParams, authenticatedEmail])
+    if (needId) {
+      if (tabFromParam(url.searchParams.get("aba")) === "solicitar") setActiveTab("procurar", "replace")
+      requestOpenNeed({ needId, chat })
+    }
+  }, [authenticatedEmail, setActiveTab])
 
+  const claimHandledRef = useRef<string | null>(null)
   useEffect(() => {
     if (!authenticatedEmail) return
+    // Runs once per login; tab changes also change the URL and must not re-trigger the claim or force a tab.
+    if (claimHandledRef.current === authenticatedEmail) return
+    claimHandledRef.current = authenticatedEmail
 
-    const ref = decodePendingRef(searchParams?.get("pending")) ?? getPendingRef()
-    if (searchParams?.get("pending")) {
+    const pendingParam = new URL(window.location.href).searchParams.get("pending")
+    const ref = decodePendingRef(pendingParam) ?? getPendingRef()
+    if (pendingParam) {
       const url = new URL(window.location.href)
       url.searchParams.delete("pending")
       window.history.replaceState(null, "", url.pathname + url.search + url.hash)
     }
 
     if (!ref) {
-      if (hasPendingRequest()) setActiveTab("solicitar")
+      if (hasPendingRequest()) setActiveTab("solicitar", "replace")
       return
     }
     if (claimingRef.current === ref.id) return
@@ -101,7 +149,8 @@ export default function Home() {
       .then((result) => {
         clearPendingRef()
         if (result.status === "published") {
-          setActiveTab("minhas-solicitacoes")
+          setActiveTab("minhas-solicitacoes", "replace")
+          requestOpenNeed({ needId: result.needId, highlight: true })
           toast({
             title: "Pedido publicado!",
             description: "Os profissionais da sua região já podem ver e enviar propostas.",
@@ -109,19 +158,19 @@ export default function Home() {
           })
         } else if (result.status === "incomplete" || result.status === "failed") {
           restoreDraftLocally(result.draft)
-          setActiveTab("solicitar")
+          setActiveTab("solicitar", "replace")
           toast({
             title: result.status === "incomplete" ? "Falta pouco para publicar" : "Não conseguimos publicar",
             description: "Confira os dados do pedido e clique em publicar.",
           })
         } else if (hasPendingRequest()) {
-          setActiveTab("solicitar")
+          setActiveTab("solicitar", "replace")
         }
       })
       .catch(() => {
         claimingRef.current = null
       })
-  }, [authenticatedEmail, searchParams, toast])
+  }, [authenticatedEmail, setActiveTab, toast])
 
   useEffect(() => {
     if (!authenticatedEmail) return
@@ -143,7 +192,6 @@ export default function Home() {
     return () => window.removeEventListener("scroll", handleScroll)
   }, [authenticatedEmail])
 
-  const [activeTab, setActiveTab] = useState("procurar")
   const [showFilters, setShowFilters] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
 
@@ -176,6 +224,7 @@ export default function Home() {
   // This is the only markup in the server-rendered HTML, so it carries the page's real heading and summary for crawlers.
   if (isLoading) {
     return (
+      <>
       <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-6 text-center">
         <img src="/icons/icon-192.png" alt="" width={72} height={72} className="rounded-full" />
         <h1 className="flex flex-col gap-1 text-2xl font-extrabold text-foreground text-balance">
@@ -192,6 +241,8 @@ export default function Home() {
           Carregando...
         </p>
       </main>
+      <HomeInfoSections />
+      </>
     )
   }
 
@@ -255,9 +306,17 @@ export default function Home() {
             <GuestLanding />
           ) : (
             <>
-              <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+              {authenticatedEmail && (activeTab === "procurar" || activeTab === "meus-servicos") && (
+                <ProfileCompletionBanner email={authenticatedEmail} />
+              )}
+              <Tabs value={activeTab} onValueChange={(tab) => setActiveTab(tab)} className="w-full">
                 <TabsContent value="solicitar" className="space-y-4 mt-0">
-                  <RequestForm />
+                  <RequestForm
+                    onCreated={(needId) => {
+                      setActiveTab("minhas-solicitacoes")
+                      requestOpenNeed({ needId, highlight: true })
+                    }}
+                  />
                 </TabsContent>
                 <TabsContent value="procurar" className="space-y-4 mt-0">
                   <SearchRequests
@@ -290,6 +349,7 @@ export default function Home() {
           )}
         </div>
       </section>
+      {!isLogged && <HomeInfoSections />}
       <SiteFooter clearBottomNav={isLogged} />
       {isLogged && <BackToTopButton />}
       {isLogged && authenticatedEmail && <InterestReconfirmDialog email={authenticatedEmail} />}
