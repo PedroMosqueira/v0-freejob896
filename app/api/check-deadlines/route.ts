@@ -2,9 +2,15 @@ import { createClient } from "@supabase/supabase-js"
 import { NextResponse, type NextRequest } from "next/server"
 import { DEADLINES } from "@/lib/plan-limits"
 
+const ACCEPTED_PROPOSAL_STATUSES = ["accepted_by_requester", "accepted_by_professional"]
+
 // Called daily by Vercel Cron (see vercel.json), which sends `Authorization: Bearer $CRON_SECRET`.
 // Requests are never suspended here: unanswered interests and bids stay valid and the
 // professional decides whether to withdraw (see lib/withdraw-policy.ts).
+//
+// Jobs the professional marked as done and the requester left unanswered are closed as
+// "concluido" without creating a rating, so they never count towards the professional's
+// score. The requester can still rate afterwards.
 export async function GET(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET
   if (!cronSecret || request.headers.get("authorization") !== `Bearer ${cronSecret}`) {
@@ -21,36 +27,63 @@ export async function GET(request: NextRequest) {
   const supabase = createClient(supabaseUrl, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   })
-  const now = new Date()
+  const now = new Date().toISOString()
+  const cutoff = new Date(Date.now() - DEADLINES.AUTO_CONFIRM_HOURS * 60 * 60 * 1000).toISOString()
 
-  const { data: completedServices, error } = await supabase
-    .from("need_proposals")
-    .select("id, need_id")
-    .eq("completion_status", "completed")
-    .is("confirmed_by_client_at", null)
-    .lt(
-      "completed_by_professional_at",
-      new Date(now.getTime() - DEADLINES.AUTO_CONFIRM_HOURS * 60 * 60 * 1000).toISOString(),
-    )
+  // Guarding on status makes the update a no-op if the requester rated or reported in the meantime.
+  const { data: closedNeeds, error } = await supabase
+    .from("needs")
+    .update({ status: "concluido" })
+    .eq("status", "aguardando_avaliacao")
+    .lt("completed_by_professional_at", cutoff)
+    .select("id, title, requester_email")
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
-
-  let autoConfirmed = 0
-  for (const service of completedServices || []) {
-    const { error: proposalError } = await supabase
-      .from("need_proposals")
-      .update({ completion_status: "confirmed", confirmed_by_client_at: now.toISOString() })
-      .eq("id", service.id)
-    if (proposalError) {
-      console.error("[check-deadlines] Failed to confirm proposal", service.id, proposalError.message)
-      continue
-    }
-
-    await supabase.from("needs").update({ status: "concluido" }).eq("id", service.need_id)
-    autoConfirmed++
+  if (!closedNeeds?.length) {
+    return NextResponse.json({ success: true, processed: { autoConfirmed: 0 } })
   }
 
-  return NextResponse.json({ success: true, processed: { autoConfirmed } })
+  const { data: acceptedProposals } = await supabase
+    .from("need_proposals")
+    .select("need_id, professional_email")
+    .in(
+      "need_id",
+      closedNeeds.map((need) => need.id),
+    )
+    .in("status", ACCEPTED_PROPOSAL_STATUSES)
+
+  const professionalByNeed = new Map(
+    (acceptedProposals || []).map((proposal) => [String(proposal.need_id), String(proposal.professional_email)]),
+  )
+
+  const notifications = closedNeeds.flatMap((need) => {
+    const base = { type: "completion", is_read: false, related_need_id: need.id, created_at: now, updated_at: now }
+    const rows = [
+      {
+        ...base,
+        user_id: need.requester_email,
+        title: "Serviço concluído automaticamente",
+        message: `"${need.title}" foi encerrado como concluído porque não houve resposta em ${DEADLINES.AUTO_CONFIRM_HOURS}h. Você ainda pode avaliar o profissional.`,
+      },
+    ]
+    const professionalEmail = professionalByNeed.get(String(need.id))
+    if (professionalEmail) {
+      rows.push({
+        ...base,
+        user_id: professionalEmail,
+        title: "Serviço confirmado automaticamente",
+        message: `"${need.title}" foi confirmado como concluído. Sem avaliação do cliente, sua nota não muda.`,
+      })
+    }
+    return rows
+  })
+
+  const { error: notificationError } = await supabase.from("notifications").insert(notifications)
+  if (notificationError) {
+    console.error("[check-deadlines] Failed to create notifications:", notificationError.message)
+  }
+
+  return NextResponse.json({ success: true, processed: { autoConfirmed: closedNeeds.length } })
 }
