@@ -7,6 +7,26 @@ export interface ActiveInterestsData {
   nextReleaseAt: string | null
 }
 
+export const INTEREST_STATEMENT_KEY = "/api/interests/statement"
+
+export interface InterestStatementItem {
+  needId: string
+  title: string
+  kind: "active" | "held" | "released"
+  reason: string
+  at: string | null
+  releaseAt: string | null
+}
+
+export async function fetchInterestStatement(url: string): Promise<InterestStatementItem[]> {
+  const response = await fetch(url, { cache: "no-store" })
+  if (!response.ok) {
+    throw new Error(`Failed to load interest statement (${response.status})`)
+  }
+  const data = await response.json()
+  return Array.isArray(data.entries) ? data.entries : []
+}
+
 export async function fetchActiveInterests(url: string): Promise<ActiveInterestsData> {
   const response = await fetch(url, { cache: "no-store" })
   if (!response.ok) {

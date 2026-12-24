@@ -6,9 +6,13 @@ import useSWR from "swr"
 import { useAuth } from "@/hooks/use-auth"
 import { PLAN_FEATURES } from "@/lib/subscription-manager"
 import { ACTIVE_INTERESTS_KEY, fetchActiveInterests } from "@/lib/active-interests-client"
+import { useState } from "react"
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import { InterestsStatement } from "@/components/interests-statement"
 
 export function InterestsCounter({ compact = false }: { compact?: boolean }) {
   const { email, subscriptionPlan } = useAuth()
+  const [isStatementOpen, setIsStatementOpen] = useState(false)
   const isPaidPlan = subscriptionPlan === "simples" || subscriptionPlan === "agencia"
 
   const { data } = useSWR(email && isPaidPlan ? ACTIVE_INTERESTS_KEY : null, fetchActiveInterests, {
@@ -48,10 +52,13 @@ export function InterestsCounter({ compact = false }: { compact?: boolean }) {
     .join("\n")
 
   return (
-    <div
-      title={tooltip}
-      aria-label={tooltip}
-      className={`flex items-center rounded-md bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors cursor-help group ${
+    <Sheet open={isStatementOpen} onOpenChange={setIsStatementOpen}>
+    <SheetTrigger asChild>
+    <button
+      type="button"
+      title={`${tooltip}\nClique para ver o extrato.`}
+      aria-label={`${tooltip}. Ver extrato das vagas.`}
+      className={`flex items-center rounded-md bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
         compact ? "gap-1.5 px-2 py-1" : "gap-2 px-3 py-1.5"
       }`}
     >
@@ -81,7 +88,19 @@ export function InterestsCounter({ compact = false }: { compact?: boolean }) {
       >
         {activeInterests}/{limit}
       </span>
-    </div>
+    </button>
+    </SheetTrigger>
+    <SheetContent side="right" className="flex w-full flex-col gap-4 overflow-y-auto sm:max-w-md">
+      <SheetHeader>
+        <SheetTitle>Extrato de vagas</SheetTitle>
+        <SheetDescription>
+          {`${activeInterests} de ${limit} vagas em uso no plano ${planName}.`}
+          {heldCount > 0 && releaseTime ? ` ${heldCount} retida(s); a próxima libera às ${releaseTime}.` : ""}
+        </SheetDescription>
+      </SheetHeader>
+      <InterestsStatement open={isStatementOpen} />
+    </SheetContent>
+    </Sheet>
   )
 }
 
