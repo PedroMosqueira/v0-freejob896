@@ -49,7 +49,8 @@ import ChatManagementDialog from "@/components/chat-management-dialog"
 import ChatDialog from "@/components/chat-dialog"
 import ImageViewerDialog from "@/components/image-viewer-dialog"
 import InterestDialog from "@/components/interest-dialog"
-import EditNeedDialog from "@/components/edit-need-dialog"
+  import EditNeedDialog from "@/components/edit-need-dialog"
+  import { StaleNeedBanner } from "@/components/stale-need-banner"
 import { formatDistance } from "@/lib/calculate-distance"
 import RatingDialog from "@/components/rating-dialog"
 import { getNeedStatusLabel } from "@/data/needs"
@@ -934,6 +935,8 @@ export default function NeedDetailsDialog({
                   </p>
                 )}
               </div>
+
+              {isRequester && currentNeed.status === "aberto" && <StaleNeedBanner needId={currentNeed.id} />}
 
               {/* Only show "Marcar como Concluído" after requester accepts the final proposal */}
               {isRequester && (

@@ -43,6 +43,8 @@ export const PLAN_LIMITS: Record<PlanType, PlanLimits> = {
 // Prazos em horas
 export const DEADLINES = {
   AUTO_CONFIRM_HOURS: 24, // Auto-confirmar conclusão após 24h
+  STALE_NEED_IDLE_DAYS: 7, // Pedido aberto sem atividade por 7 dias recebe a pergunta "Ainda precisa?"
+  STALE_NEED_REPLY_DAYS: 3, // Sem resposta em 3 dias após a pergunta, o pedido é encerrado
 }
 
 export function canPerformAction(

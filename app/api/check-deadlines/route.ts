@@ -1,16 +1,13 @@
-import { createClient } from "@supabase/supabase-js"
+import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 import { NextResponse, type NextRequest } from "next/server"
 import { DEADLINES } from "@/lib/plan-limits"
+import { processStaleNeeds } from "@/lib/stale-needs"
 
 const ACCEPTED_PROPOSAL_STATUSES = ["accepted_by_requester", "accepted_by_professional"]
 
 // Called daily by Vercel Cron (see vercel.json), which sends `Authorization: Bearer $CRON_SECRET`.
-// Requests are never suspended here: unanswered interests and bids stay valid and the
-// professional decides whether to withdraw (see lib/withdraw-policy.ts).
-//
-// Jobs the professional marked as done and the requester left unanswered are closed as
-// "concluido" without creating a rating, so they never count towards the professional's
-// score. The requester can still rate afterwards.
+// Unanswered interests and bids stay valid and the professional decides whether to withdraw
+// (see lib/withdraw-policy.ts); only requests idle as a whole are closed (see lib/stale-needs.ts).
 export async function GET(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET
   if (!cronSecret || request.headers.get("authorization") !== `Bearer ${cronSecret}`) {
@@ -27,6 +24,20 @@ export async function GET(request: NextRequest) {
   const supabase = createClient(supabaseUrl, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   })
+
+  try {
+    const autoConfirmed = await autoConfirmCompletedJobs(supabase)
+    const staleNeeds = await processStaleNeeds(supabase)
+    return NextResponse.json({ success: true, processed: { autoConfirmed, staleNeeds } })
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 })
+  }
+}
+
+// Jobs the professional marked as done and the requester left unanswered are closed as
+// "concluido" without creating a rating, so they never count towards the professional's
+// score. The requester can still rate afterwards.
+async function autoConfirmCompletedJobs(supabase: SupabaseClient): Promise<number> {
   const now = new Date().toISOString()
   const cutoff = new Date(Date.now() - DEADLINES.AUTO_CONFIRM_HOURS * 60 * 60 * 1000).toISOString()
 
@@ -38,12 +49,8 @@ export async function GET(request: NextRequest) {
     .lt("completed_by_professional_at", cutoff)
     .select("id, title, requester_email")
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
-  }
-  if (!closedNeeds?.length) {
-    return NextResponse.json({ success: true, processed: { autoConfirmed: 0 } })
-  }
+  if (error) throw new Error(error.message)
+  if (!closedNeeds?.length) return 0
 
   const { data: acceptedProposals } = await supabase
     .from("need_proposals")
@@ -85,5 +92,5 @@ export async function GET(request: NextRequest) {
     console.error("[check-deadlines] Failed to create notifications:", notificationError.message)
   }
 
-  return NextResponse.json({ success: true, processed: { autoConfirmed: closedNeeds.length } })
+  return closedNeeds.length
 }
