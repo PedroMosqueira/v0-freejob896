@@ -54,6 +54,8 @@ DESCRIÇÃO
 - Não inclua localização nem saudações. Proibido encher linguiça: nada de "por um profissional qualificado", "o quanto antes", "atendimento de qualidade", "com segurança".
 - Tamanho: 1 a 3 frases. Se o cliente escreveu uma frase, a descrição tem uma frase.
 - Exemplo: cliente "tomada da cozinha soltando faísca" → "A tomada da cozinha está soltando faísca." (e NÃO "...Preciso que um eletricista qualificado resolva com urgência.")
+- Diga cada informação UMA vez só. Não repita o mesmo lugar, objeto ou problema com outras palavras (embaixo/sob/debaixo, vazando/vazamento). Quando o cliente complementar ou repetir algo, junte na frase que já existe em vez de acrescentar outra.
+- Exemplo: pedido atual "Tem um vazamento embaixo da pia." + cliente "é sob a pia da cozinha" → "Tem um vazamento embaixo da pia da cozinha." (e NÃO "Tem um vazamento embaixo da pia. O vazamento fica sob a pia da cozinha.")
 
 CATEGORIA (escolha a que o profissional realmente faria o serviço)
 - Encanador: vazamento, cano, torneira, registro, descarga, caixa d'água, entupimento, esgoto, chuveiro vazando.
@@ -111,6 +113,37 @@ function stripInventedFiller(description: string, clientText: string): string {
     .filter((sentence) => !FILLER_PATTERNS.some((pattern) => pattern.test(sentence) && !pattern.test(clientText)))
     .join("")
     .trim()
+}
+
+const SYNONYMS: Record<string, string> = { sob: "embaixo", debaixo: "embaixo", abaixo: "embaixo", vazamento: "vazando" }
+const STOPWORDS = new Set(["a", "o", "as", "os", "de", "da", "do", "das", "dos", "e", "em", "na", "no", "um", "uma", "que", "fica", "esta", "tem", "ha", "e", "eu", "meu", "minha", "preciso"])
+
+function contentWords(sentence: string): Set<string> {
+  const words = sentence
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .match(/\p{L}+/gu) ?? []
+  return new Set(words.filter((w) => !STOPWORDS.has(w)).map((w) => SYNONYMS[w] ?? w))
+}
+
+// Follow-up answers sometimes come back as an extra sentence restating an earlier one; keep only the first.
+function dropRepeatedSentences(description: string): string {
+  const sentences = description.trim().match(/[^.!?]+[.!?]*/g) ?? [description]
+  const kept: { text: string; words: Set<string> }[] = []
+  for (const sentence of sentences) {
+    const words = contentWords(sentence)
+    const repeats = kept.some((prev) => {
+      if (words.size === 0) return true
+      let shared = 0
+      words.forEach((w) => {
+        if (prev.words.has(w)) shared++
+      })
+      return shared / words.size >= 0.8
+    })
+    if (!repeats) kept.push({ text: sentence, words })
+  }
+  return kept.map((k) => k.text.trim()).join(" ").trim()
 }
 
 interface HistoryMessage {
@@ -187,7 +220,9 @@ export async function POST(request: NextRequest) {
     if (!output.understood) return notUnderstood()
 
     const clientText = [...history.filter((m) => m.role === "user").map((m) => m.content), inputMessage].join(" ")
-    const description = stripInventedFiller(output.description, clientText) || output.description.trim()
+    const description = dropRepeatedSentences(
+      stripInventedFiller(output.description, clientText) || output.description.trim(),
+    )
 
     const question = output.clarifyingQuestion?.trim() || null
     const intro = isFollowUp ? "Pronto, atualizei o pedido." : "Entendi! Já comecei a montar seu pedido."

@@ -294,7 +294,9 @@ export async function filterNeeds({
       throw new Error("Falha ao buscar pedidos.")
     }
 
-    return (data || []) as Need[]
+    return (data || []).map((row) =>
+      mapSupabaseNeedToNeedType(row, (row.need_proposals || []).map(mapSupabaseProposalToNeedProposalType)),
+    )
   }
 
   if (near && !requesterEmail) {
@@ -772,7 +774,7 @@ export async function startChat(params: {
   needId: string
   requesterEmail: string
   professionalEmail: string
-  reason?: "visit" | "direct" | "other"
+  reason?: "direct" | "other"
   customText?: string
 }): Promise<ChatThread> {
   try {
@@ -790,11 +792,9 @@ export async function startChat(params: {
     }
 
     const defaultText =
-      params.reason === "visit"
-        ? "Profissional abriu o chat para avaliar o serviço no local. Conversem para acertar horário e valor."
-        : params.reason === "direct"
-          ? "Profissional abriu o chat para combinar os últimos detalhes do serviço."
-          : "Chat aberto. Conversem para combinar detalhes."
+      params.reason === "direct"
+        ? "Profissional abriu o chat para combinar os últimos detalhes do serviço."
+        : "Chat aberto. Conversem para combinar detalhes."
 
     const systemMsg: ChatMessage = {
       id: (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)) as string,
@@ -1180,13 +1180,13 @@ export async function acceptProposal(proposalId: string, needId: string, _client
       throw new Error("Apenas o solicitante pode aceitar propostas.")
     }
 
-    if (needData.status !== "aberto" && needData.status !== "aceito") {
-      throw new Error("Apenas pedidos abertos ou em avaliação podem ter propostas aceitas.")
+    if (needData.status !== "aberto") {
+      throw new Error("Apenas pedidos abertos podem ter propostas aceitas.")
     }
 
     const { data: proposalData, error: proposalError } = await supabase
       .from("need_proposals")
-      .select("professional_email, status, need_id")
+      .select("professional_email, status, need_id, reconfirm_requested_at")
       .eq("id", proposalId)
       .single()
 
@@ -1199,8 +1199,12 @@ export async function acceptProposal(proposalId: string, needId: string, _client
     if (CLOSED_PROPOSAL_STATUSES.includes(proposalData.status)) {
       throw new Error("Esta proposta não está mais disponível.")
     }
-
-    const isPostVisitBid = proposalData.status === "accepted_by_professional"
+    // After the request reopened, the professional must confirm they still want it before being chosen.
+    if (proposalData.reconfirm_requested_at) {
+      throw new Error(
+        "Este profissional ainda não confirmou que continua interessado depois que o pedido foi reaberto. Aguarde a confirmação dele.",
+      )
+    }
 
     // Claim the request first so two concurrent acceptances can't both succeed.
     let claimedNeed = false
@@ -1243,15 +1247,10 @@ export async function acceptProposal(proposalId: string, needId: string, _client
       )
     }
 
-    const notificationTitle = isPostVisitBid ? "Proposta de valor aceita!" : "Proposta aceita!"
-    const notificationMessage = isPostVisitBid
-      ? `Sua proposta de valor para "${needData.title}" foi aceita pelo solicitante. O serviço está pronto para iniciar!`
-      : `Sua proposta para "${needData.title}" foi aceita pelo solicitante`
-
     const notificationResult = await createNotification(
       proposalData.professional_email,
-      notificationTitle,
-      notificationMessage,
+      "Proposta aceita!",
+      `Sua proposta para "${needData.title}" foi aceita pelo solicitante`,
       "proposal",
       needId,
       proposalId,
@@ -1329,151 +1328,6 @@ export async function declineProposal(proposalId: string) {
       proposal.need_id,
       proposalId,
     )
-  }
-}
-
-export async function professionalRespondToVisit(params: {
-  proposalId: string
-  needId: string
-  professionalEmail: string
-  accepted: boolean
-  message?: string
-  bidAmount?: number
-}): Promise<void> {
-  try {
-    const supabase = await createSupabaseServerClient()
-    const sessionEmail = await requireSessionEmail(supabase)
-
-    const { data: proposalData, error: proposalError } = await supabase
-      .from("need_proposals")
-      .select("professional_email, need_id, status, type")
-      .eq("id", params.proposalId)
-      .single()
-
-    if (proposalError || !proposalData) {
-      throw new Error("Proposta não encontrada.")
-    }
-
-    if (!sameEmail(proposalData.professional_email, sessionEmail)) {
-      throw new Error("Apenas o profissional responsável pode responder à visita.")
-    }
-
-    const needId = String(proposalData.need_id)
-    const professionalEmail = String(proposalData.professional_email)
-    if (params.bidAmount != null) {
-      const amount = Number(params.bidAmount)
-      if (!Number.isFinite(amount) || amount < MINIMUM_BID || amount > MAX_BID_AMOUNT) {
-        throw new Error(`O valor precisa ser de pelo menos ${formatCurrency(MINIMUM_BID)}.`)
-      }
-    }
-
-    if (proposalData.status !== "accepted_by_requester") {
-      throw new Error("Apenas propostas aceitas pelo solicitante podem ser respondidas.")
-    }
-
-    if (proposalData.type !== "visit_proposal") {
-      throw new Error("Apenas propostas de visita podem ser aceitas ou recusadas pelo profissional.")
-    }
-
-    const { data: needData, error: needError } = await supabase
-      .from("needs")
-      .select("requester_email, title, status")
-      .eq("id", needId)
-      .single()
-
-    if (needError || !needData) {
-      throw new Error("Serviço não encontrado.")
-    }
-
-    if (params.accepted) {
-      const pricing = params.bidAmount != null ? { bid_amount: Number(params.bidAmount) } : {}
-
-      const { data: updatedRows, error: updateProposalError } = await supabase
-        .from("need_proposals")
-        .update({
-          status: "accepted_by_professional",
-          accepted_at: new Date().toISOString(),
-          ...pricing,
-        })
-        .eq("id", params.proposalId)
-        .eq("status", "accepted_by_requester")
-        .select("id")
-
-      if (updateProposalError) {
-        throw new Error(`Falha ao atualizar proposta: ${String(updateProposalError.message || "Erro desconhecido")}`)
-      }
-      if (!updatedRows?.length) throw new Error("Esta proposta foi alterada por outra ação. Atualize a página.")
-
-      await createNotification(
-        needData.requester_email,
-        "Profissional aceitou o serviço",
-        `O profissional aceitou realizar o serviço "${needData.title}" após a visita e enviou uma proposta de valor${params.message ? `: ${params.message}` : ""}`,
-        "proposal",
-        needId,
-        params.proposalId,
-      )
-
-      if (params.message) {
-        const thread = await getChatThread(needId, needData.requester_email, professionalEmail)
-        if (thread) {
-          await postChatMessage(supabase, {
-            chatThreadId: thread.id,
-            senderEmail: professionalEmail,
-            text: `✅ Serviço aceito após visita: ${params.message}`,
-            enforceOpenInterest: false,
-          })
-        }
-      }
-    } else {
-      // Professionals cannot update needs under RLS; ownership of the proposal was verified above.
-      const { data: reopened, error: updateNeedError } = await createAdminClient()
-        .from("needs")
-        .update({ status: "aberto" })
-        .eq("id", needId)
-        .eq("status", needData.status)
-        .select("id")
-
-      if (updateNeedError) {
-        throw new Error(`Falha ao recusar serviço: ${String(updateNeedError.message || "Erro desconhecido")}`)
-      }
-      if (!reopened?.length) throw new Error("O status do serviço mudou. Atualize a página.")
-
-      const { error: updateProposalError } = await supabase
-        .from("need_proposals")
-        .update({ status: "declined_by_professional", cancelled_at: new Date().toISOString() })
-        .eq("need_id", needId)
-        .eq("professional_email", professionalEmail)
-        .in("status", ["pending", "accepted_by_requester"])
-
-      if (updateProposalError) {
-        throw new Error(`Falha ao atualizar proposta: ${String(updateProposalError.message || "Erro desconhecido")}`)
-      }
-
-      await createNotification(
-        needData.requester_email,
-        "Profissional recusou o serviço",
-        `O profissional recusou realizar o serviço "${needData.title}" após a visita${params.message ? `: ${params.message}` : ""}`,
-        "proposal",
-        needId,
-        params.proposalId,
-      )
-
-      await requestInterestReconfirmation(needId, needData.title, professionalEmail)
-
-      if (params.message) {
-        const thread = await getChatThread(needId, needData.requester_email, professionalEmail)
-        if (thread) {
-          await postChatMessage(supabase, {
-            chatThreadId: thread.id,
-            senderEmail: professionalEmail,
-            text: `❌ Serviço recusado após visita: ${params.message}`,
-            enforceOpenInterest: false,
-          })
-        }
-      }
-    }
-  } catch (e) {
-    throw new Error(`Falha ao responder à visita: ${String(e)}`)
   }
 }
 
@@ -1574,7 +1428,11 @@ export async function professionalCancelService(params: {
     // Also closes their original pending interest/bid so it stops holding a slot.
     const { error: updateProposalError } = await supabase
       .from("need_proposals")
-      .update({ status: "declined_by_professional", cancelled_at: new Date().toISOString() })
+      .update({
+        status: "declined_by_professional",
+        cancelled_at: new Date().toISOString(),
+        cancel_kind: "after_chosen",
+      })
       .eq("need_id", params.needId)
       .eq("professional_email", professionalEmail)
       .in("status", ["pending", "accepted_by_requester", "accepted_by_professional"])

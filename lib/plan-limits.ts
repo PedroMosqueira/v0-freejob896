@@ -42,10 +42,9 @@ export const PLAN_LIMITS: Record<PlanType, PlanLimits> = {
 
 // Prazos em horas
 export const DEADLINES = {
-  CLIENT_VIEW_HOURS: 24, // Cliente tem 24h para visualizar chat
-  PROFESSIONAL_BID_HOURS: 48, // Profissional tem 48h para enviar lance
-  CLIENT_RESPONSE_HOURS: 48, // Cliente tem 48h para aceitar/recusar
   AUTO_CONFIRM_HOURS: 24, // Auto-confirmar conclusão após 24h
+  STALE_NEED_IDLE_DAYS: 7, // Pedido aberto sem atividade por 7 dias recebe a pergunta "Ainda precisa?"
+  STALE_NEED_REPLY_DAYS: 3, // Sem resposta em 3 dias após a pergunta, o pedido é encerrado
 }
 
 export function canPerformAction(

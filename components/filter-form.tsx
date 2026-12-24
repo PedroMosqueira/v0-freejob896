@@ -72,7 +72,6 @@ export function FilterForm({
             <SelectContent>
               <SelectItem value="all">Todos</SelectItem>
               <SelectItem value="aberto">Aberto</SelectItem>
-              <SelectItem value="visita-proposta">Visita Proposta</SelectItem>
               <SelectItem value="aceito">Em execução</SelectItem>
               <SelectItem value="aguardando_avaliacao">Aguardando avaliação</SelectItem>
               <SelectItem value="concluido">Concluído</SelectItem>

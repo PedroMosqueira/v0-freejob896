@@ -5,6 +5,7 @@ import { activateSubscriptionFromCheckout, getCheckoutEmail } from "@/lib/stripe
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 import { expressInterest } from "@/lib/interest-manager"
 import { startChat } from "@/lib/needs-store"
+import { INTEREST_AUTO_TEXT } from "@/lib/chat-auto-text"
 
 export type ResumeCheckoutResult =
   | { status: "interest_done"; needId: string }
@@ -75,7 +76,7 @@ export async function resumeAfterCheckout(
           requesterEmail: need.requester_email,
           professionalEmail: authData.user!.email!,
           reason: "other",
-          customText: "Profissional manifestou interesse em seu serviço.",
+          customText: INTEREST_AUTO_TEXT,
         })
       } catch (chatError) {
         console.error("[checkout-resume] Interest saved but chat failed to start:", chatError)

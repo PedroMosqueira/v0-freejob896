@@ -33,6 +33,7 @@ import useSWR from "swr"
 import { WithdrawInterestControl, chatAccessKey } from "@/components/withdraw-interest-control"
 import { ServiceStillNeededDialog, useRequesterCancelState } from "@/components/service-still-needed-dialog"
 import { getNeedCoverImage } from "@/lib/category-images"
+import { INTEREST_AUTO_TEXT } from "@/lib/chat-auto-text"
 
 const MESSAGES_PER_PAGE = 50
 
@@ -56,7 +57,7 @@ export default function ChatDialog(props: ChatDialogProps) {
   const isRequester =
     !!need.requesterEmail && need.requesterEmail.toLowerCase() === currentUserEmail.toLowerCase()
   const mayNeedConfirmation =
-    isOpen && isRequester && (need.status === "aberto" || need.status === "visita-proposta")
+    isOpen && isRequester && need.status === "aberto"
   const { data, error, mutate } = useRequesterCancelState(need.id, mayNeedConfirmation)
 
   if (mayNeedConfirmation && !data && !error) {
@@ -396,7 +397,7 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
     }
   }
 
-  const otherUserFirstName = otherUserProfile?.fullName ? otherUserProfile.fullName.split(" ")[0] : "Carregando..."
+  const otherUserFirstName = otherUserProfile?.fullName ? otherUserProfile.fullName.split(" ")[0] : null
 
   const serviceImage = getNeedCoverImage(need)
 
@@ -436,7 +437,7 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
     <>
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
         <DialogContent className="sm:max-w-[425px] flex flex-col h-[80vh]">
-          <DialogTitle className="sr-only">Chat com {otherUserFirstName}</DialogTitle>
+          <DialogTitle className="sr-only">Chat com {otherUserFirstName ?? otherUserRole}</DialogTitle>
           <div className="flex items-start gap-3 pb-4 border-b">
             <Avatar className="h-12 w-12 flex-shrink-0">
               {serviceImage ? <AvatarImage src={serviceImage || "/placeholder.svg"} alt={need.title} /> : null}
@@ -446,7 +447,11 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
             </Avatar>
             <div className="flex-1 min-w-0 flex flex-col gap-0.5">
               <div className="flex items-baseline gap-1.5 flex-wrap">
-                <span className="text-base font-semibold">{otherUserFirstName}</span>
+                {otherUserFirstName ? (
+                  <span className="text-base font-semibold">{otherUserFirstName}</span>
+                ) : (
+                  <span className="inline-block h-4 w-20 animate-pulse rounded bg-muted" aria-hidden="true" />
+                )}
                 <span className="text-muted-foreground text-sm">•</span>
                 <span className="text-sm font-medium text-primary truncate">{need.title}</span>
               </div>
@@ -579,7 +584,10 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
                                           console.error("Error accepting proposal:", error)
                                           toast({
                                             title: "Erro ao aceitar proposta",
-                                            description: "Tente novamente mais tarde.",
+                                            description:
+                                              error instanceof Error && error.message
+                                                ? error.message
+                                                : "Tente novamente mais tarde.",
                                             variant: "destructive",
                                           })
                                         }
@@ -644,7 +652,13 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
                                   : userNames[msg.email || ""] || msg.email?.split("@")[0]}
                               </span>
                             )}
-                            <p>{msg.text}</p>
+                            <p>
+                              {msg.text?.trim() === INTEREST_AUTO_TEXT
+                                ? isCurrentUserRequester
+                                  ? "Um profissional manifestou interesse no seu pedido."
+                                  : "Você manifestou interesse neste pedido."
+                                : msg.text}
+                            </p>
                             <span
                               className={cn(
                                 "text-xs mt-1",

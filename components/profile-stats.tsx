@@ -63,6 +63,19 @@ export function ProfileStats({ profile, totalRatings, ratings }: ProfileStatsPro
             <p className="text-sm text-muted-foreground dark:text-gray-400">Serviços Executados</p>
             <p className="text-2xl font-bold dark:text-white">{profile.servicesExecuted}</p>
             <p className="text-xs text-muted-foreground dark:text-gray-500">Como profissional</p>
+            {profile.timesChosen > 0 && (
+              <p
+                className={
+                  profile.professionalCancellations > 0
+                    ? "mt-1 text-xs font-medium text-amber-700 dark:text-amber-400"
+                    : "mt-1 text-xs text-muted-foreground dark:text-gray-500"
+                }
+              >
+                {profile.professionalCancellations > 0
+                  ? `Cancelou ${profile.professionalCancellations} de ${profile.timesChosen} ${profile.timesChosen === 1 ? "serviço" : "serviços"} em que foi escolhido`
+                  : "Nenhum cancelamento depois de escolhido"}
+              </p>
+            )}
           </div>
         </div>
       </Card>

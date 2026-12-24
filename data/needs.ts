@@ -4,7 +4,6 @@
 // nao_realizado: the requester reported the job was not done (recorded as a 1-star rating).
 export type NeedStatus =
   | "aberto"
-  | "visita-proposta"
   | "aceito"
   | "aguardando_avaliacao"
   | "concluido"
@@ -13,7 +12,6 @@ export type NeedStatus =
 
 export const NEED_STATUS_LABELS: Record<string, string> = {
   aberto: "Aberto",
-  "visita-proposta": "Visita proposta",
   aceito: "Em execução",
   aguardando_avaliacao: "Aguardando avaliação",
   concluido: "Concluído",
@@ -26,7 +24,7 @@ export function getNeedStatusLabel(status: string): string {
 }
 
 // Novo tipo para propostas de profissionais
-export type ProposalType = "visit_proposal" | "direct_acceptance" | "interest_only"
+export type ProposalType = "direct_acceptance" | "interest_only"
 export type ProposalStatus =
   | "pending"
   | "accepted_by_requester"
@@ -40,11 +38,12 @@ export type NeedProposal = {
   id: string
   professional_email?: string
   bid_amount?: number
+  reconfirm_requested_at?: string | null
   needId: string // ID do serviço ao qual a proposta se refere
   professionalEmail: string
   type: ProposalType
   message?: string
-  whenISO?: string // ISO string date for the proposed visit time (only for visit_proposal)
+  whenISO?: string
   status: ProposalStatus // Status da proposta (pendente, aceita pelo solicitante, recusada pelo solicitante)
   createdAt: string // ISO string date
   acceptedAt?: string // ISO string date when requester accepted this specific proposal
