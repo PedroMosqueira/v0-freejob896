@@ -40,6 +40,7 @@ export type NeedProposal = {
   id: string
   professional_email?: string
   bid_amount?: number
+  reconfirm_requested_at?: string | null
   needId: string // ID do serviço ao qual a proposta se refere
   professionalEmail: string
   type: ProposalType

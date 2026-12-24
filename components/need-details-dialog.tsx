@@ -1102,14 +1102,20 @@ export default function NeedDetailsDialog({
                                 proposal.status !== "declined_by_requester" &&
                                 currentNeed.status === "aberto" && (
                                   <div className="flex gap-1.5 pt-1">
-                                    <Button
-                                      onClick={() => handleAcceptProposal(proposal.id)}
-                                      disabled={acceptingProposalId === proposal.id}
-                                      className="flex-1 bg-blue-600 hover:bg-blue-700 h-8 text-xs"
-                                      size="sm"
-                                    >
-                                      {acceptingProposalId === proposal.id ? "Aceitando..." : "Aceitar"}
-                                    </Button>
+                                    {proposal.reconfirm_requested_at ? (
+                                      <p className="flex-1 self-center text-xs text-muted-foreground">
+                                        Aguardando o profissional confirmar que continua interessado.
+                                      </p>
+                                    ) : (
+                                      <Button
+                                        onClick={() => handleAcceptProposal(proposal.id)}
+                                        disabled={acceptingProposalId === proposal.id}
+                                        className="flex-1 bg-blue-600 hover:bg-blue-700 h-8 text-xs"
+                                        size="sm"
+                                      >
+                                        {acceptingProposalId === proposal.id ? "Aceitando..." : "Aceitar"}
+                                      </Button>
+                                    )}
                                     <Button
                                       onClick={() => handleDeclineProposal(proposal.id)}
                                       variant="outline"

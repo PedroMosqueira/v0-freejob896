@@ -584,7 +584,10 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
                                           console.error("Error accepting proposal:", error)
                                           toast({
                                             title: "Erro ao aceitar proposta",
-                                            description: "Tente novamente mais tarde.",
+                                            description:
+                                              error instanceof Error && error.message
+                                                ? error.message
+                                                : "Tente novamente mais tarde.",
                                             variant: "destructive",
                                           })
                                         }

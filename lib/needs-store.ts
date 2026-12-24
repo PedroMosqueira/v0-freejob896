@@ -1188,7 +1188,7 @@ export async function acceptProposal(proposalId: string, needId: string, _client
 
     const { data: proposalData, error: proposalError } = await supabase
       .from("need_proposals")
-      .select("professional_email, status, need_id")
+      .select("professional_email, status, need_id, reconfirm_requested_at")
       .eq("id", proposalId)
       .single()
 
@@ -1200,6 +1200,12 @@ export async function acceptProposal(proposalId: string, needId: string, _client
     }
     if (CLOSED_PROPOSAL_STATUSES.includes(proposalData.status)) {
       throw new Error("Esta proposta não está mais disponível.")
+    }
+    // After the request reopened, the professional must confirm they still want it before being chosen.
+    if (proposalData.reconfirm_requested_at) {
+      throw new Error(
+        "Este profissional ainda não confirmou que continua interessado depois que o pedido foi reaberto. Aguarde a confirmação dele.",
+      )
     }
 
     const isPostVisitBid = proposalData.status === "accepted_by_professional"
