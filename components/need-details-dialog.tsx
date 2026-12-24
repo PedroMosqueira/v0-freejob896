@@ -7,14 +7,11 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   CheckCircle,
-  AlertCircle,
   XCircle,
   Calendar,
   MessageSquare,
   User,
   Star,
-  ThumbsUp,
-  ThumbsDown,
   Ban,
   ChevronLeft,
   ChevronRight,
@@ -31,7 +28,6 @@ import {
   cancelNeed,
   acceptProposal,
   declineProposal,
-  professionalRespondToVisit,
   professionalCancelService,
   requesterCancelExecution,
   type Need,
@@ -128,11 +124,6 @@ export default function NeedDetailsDialog({
   const [professionalToRate, setProfessionalToRate] = useState<string | null>(null)
   const [canRateProfessional, setCanRateProfessional] = useState(false)
   const [isCheckingRating, setIsCheckingRating] = useState(false)
-  const [showVisitResponse, setShowVisitResponse] = useState(false)
-  const [visitResponseMessage, setVisitResponseMessage] = useState("")
-  const [visitBidAmount, setVisitBidAmount] = useState("")
-  const [isRespondingToVisit, setIsRespondingToVisit] = useState(false)
-  const [visitResponseType, setVisitResponseType] = useState<"accept" | "decline" | null>(null)
   const [selectedNeedForChatManagement, setSelectedNeedForChatManagement] = useState<Need | null>(null)
   const [selectedImage, setSelectedImage] = useState<{ url: string; alt: string } | null>(null)
   const [showInterestDialog, setShowInterestDialog] = useState(false)
@@ -389,8 +380,6 @@ export default function NeedDetailsDialog({
     switch (s) {
       case "aberto":
         return "bg-green-500 text-white"
-      case "visita-proposta":
-        return "bg-yellow-500 text-white"
       case "aceito":
         return "bg-blue-500 text-white"
       case "aguardando_avaliacao":
@@ -535,41 +524,6 @@ export default function NeedDetailsDialog({
     }
   }
 
-  const handleProfessionalVisitResponse = async (accepted: boolean) => {
-    if (!email) return
-
-    const professionalProposal = proposals.find(
-      (p) => p.professional_email === email && p.status === "accepted_by_requester" && p.type === "visit_proposal",
-    )
-
-    if (!professionalProposal) return
-
-    setIsRespondingToVisit(true)
-    try {
-      await professionalRespondToVisit({
-        proposalId: professionalProposal.id,
-        needId: currentNeed.id,
-        professionalEmail: email,
-        accepted,
-        message: visitResponseMessage || undefined,
-        // Pass bid amount if accepting
-        bidAmount: accepted ? Number(visitBidAmount) : undefined,
-      })
-
-      setShowVisitResponse(false)
-      setVisitResponseMessage("")
-      setVisitResponseType(null)
-      setVisitBidAmount("")
-      await fetchProposals()
-      onStatusUpdate?.()
-    } catch (error) {
-      console.error("Erro ao responder à visita:", error)
-      notifyError(`Erro ao responder à visita: ${error instanceof Error ? error.message : "Tente novamente."}`)
-    } finally {
-      setIsRespondingToVisit(false)
-    }
-  }
-
   const handleProfessionalCancelService = async () => {
     if (!email) return
 
@@ -652,10 +606,6 @@ export default function NeedDetailsDialog({
     (p) => p.status === "accepted_by_requester" || p.status === "accepted_by_professional",
   )
 
-  const professionalAcceptedVisitProposal = proposals.find(
-    (p) => p.type === "visit_proposal" && p.status === "accepted_by_professional" && p.professional_email !== email,
-  )
-
   const professionalAcceptedProposal = proposals.find(
     (p) =>
       p.professional_email === email &&
@@ -665,11 +615,6 @@ export default function NeedDetailsDialog({
     currentNeed.status,
   )
   const canProfessionalCancel = !!professionalAcceptedProposal && !isClosedStatus
-
-  const professionalVisitProposal = proposals.find(
-    (p) => p.professional_email === email && p.status === "accepted_by_requester" && p.type === "visit_proposal",
-  )
-  const canRespondToVisit = !!professionalVisitProposal && currentNeed.status === "aceito"
 
   // A withdrawn interest puts the card back to its initial "Tenho Interesse" state.
   const hasShownInterest = proposals.some(
@@ -962,67 +907,6 @@ export default function NeedDetailsDialog({
 
                           const firstName = professionalName.split(" ")[0]
 
-                          const isProfessionalAcceptedVisit =
-                            proposal.type === "visit_proposal" &&
-                            proposal.status === "accepted_by_professional" &&
-                            proposal.professional_email !== email
-
-                          if (isProfessionalAcceptedVisit && currentNeed.status === "aceito") {
-                            return (
-                              <div
-                                key={proposal.id}
-                                className="p-3 bg-green-50 dark:bg-green-900/20 rounded border border-green-200 dark:border-green-800 space-y-3"
-                              >
-                                <div className="flex items-center gap-2 text-green-700 dark:text-green-500">
-                                  <CheckCircle className="h-4 w-4" />
-                                  <span className="font-semibold text-sm">
-                                    Profissional aceitou fazer o serviço após visita
-                                  </span>
-                                </div>
-
-                                {proposal.bid_amount && (
-                                  <div className="p-3 bg-white dark:bg-gray-800 rounded space-y-2">
-                                    <p className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                      Resumo de Valores:
-                                    </p>
-                                    <div className="flex flex-col gap-1 text-xs">
-                                      <div className="flex justify-between font-bold">
-                                        <span className="text-gray-700 dark:text-gray-300">Valor combinado:</span>
-                                        <span className="text-blue-600 dark:text-blue-400">
-                                          {formatCurrency(proposal.bid_amount)}
-                                        </span>
-                                      </div>
-                                      <p className="text-gray-600 dark:text-gray-400">Pago diretamente ao profissional.</p>
-                                    </div>
-                                  </div>
-                                )}
-
-                                <p className="text-xs text-gray-600 dark:text-gray-400">
-                                  Deseja aceitar esta proposta e iniciar o serviço?
-                                </p>
-
-                                <div className="flex gap-2">
-                                  <Button
-                                    onClick={() => handleAcceptProposal(proposal.id)}
-                                    disabled={acceptingProposalId === proposal.id}
-                                    className="flex-1 bg-green-600 hover:bg-green-700 text-white h-10 text-sm"
-                                    size="sm"
-                                  >
-                                    {acceptingProposalId === proposal.id ? "Aceitando..." : "Aceitar Proposta"}
-                                  </Button>
-                                  <Button
-                                    onClick={() => handleDeclineProposal(proposal.id)}
-                                    variant="outline"
-                                    className="flex-1 border-red-500 dark:border-red-600 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 h-10 text-sm"
-                                    size="sm"
-                                  >
-                                    Recusar Proposta
-                                  </Button>
-                                </div>
-                              </div>
-                            )
-                          }
-
                           return (
                             <div
                               key={proposal.id}
@@ -1067,9 +951,7 @@ export default function NeedDetailsDialog({
                                   }
                                   className="text-xs"
                                 >
-                                  {proposal.status === "accepted_by_requester" && proposal.type === "visit_proposal"
-                                    ? "Aguardando visita"
-                                    : proposal.status === "accepted_by_professional"
+                                  {proposal.status === "accepted_by_professional"
                                       ? "Aceita pelo profissional"
                                       : proposal.status === "declined_by_professional" ||
                                           proposal.status === "declined_by_requester"
@@ -1132,125 +1014,6 @@ export default function NeedDetailsDialog({
                             </div>
                           )
                         })}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {canRespondToVisit && (
-                <div className="p-3 border-t dark:border-gray-700 bg-yellow-50 dark:bg-yellow-900/20">
-                  {!showVisitResponse ? (
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2 text-amber-700 dark:text-amber-500">
-                        <AlertCircle className="h-4 w-4" />
-                        <span className="font-semibold text-sm">Responder após visita</span>
-                      </div>
-                      <p className="text-xs text-gray-700 dark:text-gray-300">
-                        Após avaliar o serviço no local, você pode aceitar ou recusar a execução.
-                      </p>
-                      <div className="flex gap-2">
-                        <Button
-                          onClick={() => {
-                            setVisitResponseType("accept")
-                            setShowVisitResponse(true)
-                          }}
-                          className="flex-1 bg-green-600 hover:bg-green-700 text-white h-9 text-sm"
-                          size="sm"
-                        >
-                          <ThumbsUp className="h-4 w-4 mr-1" />
-                          Aceitar Serviço
-                        </Button>
-                        <Button
-                          onClick={() => {
-                            setVisitResponseType("decline")
-                            setShowVisitResponse(true)
-                          }}
-                          variant="outline"
-                          className="flex-1 border-red-500 dark:border-red-600 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 h-9 text-sm"
-                          size="sm"
-                        >
-                          <ThumbsDown className="h-4 w-4 mr-1" />
-                          Recusar Serviço
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      <p className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                        {visitResponseType === "accept"
-                          ? "Confirmar que vai executar o serviço?"
-                          : "Confirmar que não vai executar o serviço?"}
-                      </p>
-
-                      {visitResponseType === "accept" && (
-                        <div className="space-y-1">
-                          <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                            Valor da proposta (mínimo R$ 50,00):
-                          </label>
-                          <input
-                            type="number"
-                            min="50"
-                            step="0.01"
-                            placeholder="Ex: 150.00"
-                            value={visitBidAmount}
-                            onChange={(e) => setVisitBidAmount(e.target.value)}
-                            className="w-full px-3 py-2 text-sm border rounded dark:bg-gray-800 dark:border-gray-600 dark:text-gray-100"
-                          />
-                          {visitBidAmount && Number(visitBidAmount) >= 50 && (
-                            <div className="p-2 bg-blue-50 dark:bg-blue-950 rounded flex flex-col gap-1 text-xs">
-                              <div className="flex justify-between font-semibold">
-                                <span>Valor da sua proposta:</span>
-                                <span className="text-blue-600 dark:text-blue-400">
-                                  {formatCurrency(Number(visitBidAmount))}
-                                </span>
-                              </div>
-                              <p className="text-gray-600 dark:text-gray-400">O cliente paga diretamente a você.</p>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      <Textarea
-                        placeholder={
-                          visitResponseType === "accept"
-                            ? "Mensagem opcional: ex. 'Serviço avaliado, posso executar conforme combinado.'"
-                            : "Motivo da recusa (opcional)"
-                        }
-                        value={visitResponseMessage}
-                        onChange={(e) => setVisitResponseMessage(e.target.value)}
-                        rows={2}
-                        className="text-xs dark:bg-gray-800 dark:border-gray-600"
-                      />
-                      <div className="flex gap-2">
-                        <Button
-                          onClick={() => handleProfessionalVisitResponse(visitResponseType === "accept")}
-                          disabled={
-                            isRespondingToVisit ||
-                            (visitResponseType === "accept" && (!visitBidAmount || Number(visitBidAmount) < 50))
-                          }
-                          className={
-                            visitResponseType === "accept"
-                              ? "flex-1 bg-green-600 hover:bg-green-700 text-white h-8 text-xs"
-                              : "flex-1 bg-red-600 hover:bg-red-700 text-white h-8 text-xs"
-                          }
-                          size="sm"
-                        >
-                          {isRespondingToVisit ? "Enviando..." : "Confirmar"}
-                        </Button>
-                        <Button
-                          onClick={() => {
-                            setShowVisitResponse(false)
-                            setVisitResponseMessage("")
-                            setVisitResponseType(null)
-                            setVisitBidAmount("")
-                          }}
-                          variant="outline"
-                          className="flex-1 h-8 text-xs dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800"
-                          size="sm"
-                        >
-                          Voltar
-                        </Button>
-                      </div>
                     </div>
                   )}
                 </div>
