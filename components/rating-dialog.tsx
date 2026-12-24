@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { createRating } from "@/lib/ratings"
+import { useToast } from "@/hooks/use-toast"
 
 interface RatingDialogProps {
   isOpen: boolean
@@ -46,6 +47,7 @@ export default function RatingDialog({
   const [comment, setComment] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const { toast } = useToast()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -72,6 +74,7 @@ export default function RatingDialog({
       if (result?.success) {
         setRating(0)
         setComment("")
+        toast({ title: "Avaliação enviada!", description: "Obrigado por contar como foi.", variant: "success" })
         onSuccess?.()
         onClose()
       } else {
@@ -95,12 +98,14 @@ export default function RatingDialog({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label className="dark:text-gray-200">Nota</Label>
-            <div className="flex gap-2">
+            <Label id="rating-label" className="dark:text-gray-200">Nota</Label>
+            <div className="flex gap-2" role="group" aria-labelledby="rating-label">
               {[1, 2, 3, 4, 5].map((star) => (
                 <button
                   key={star}
                   type="button"
+                  aria-label={star === 1 ? "1 estrela" : `${star} estrelas`}
+                  aria-pressed={rating === star}
                   onClick={() => setRating(star)}
                   onMouseEnter={() => setHoverRating(star)}
                   onMouseLeave={() => setHoverRating(0)}

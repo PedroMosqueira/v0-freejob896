@@ -34,9 +34,11 @@ interface CategoryComboboxProps {
   placeholder?: string
   className?: string
   includeAll?: boolean
+  id?: string
 }
 
 export function CategoryCombobox({
+  id,
   value,
   onValueChange,
   placeholder = "Selecione uma categoria...",
@@ -77,8 +79,15 @@ export function CategoryCombobox({
     <div ref={containerRef} className={cn("relative", className)}>
       <div className="relative">
         <input
+          id={id}
           type="text"
-          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          role="combobox"
+          aria-expanded={open}
+          aria-autocomplete="list"
+          className={cn(
+            "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+            displayValue && !open && "placeholder:text-foreground",
+          )}
           placeholder={displayValue || placeholder}
           value={search}
           onChange={(e) => {

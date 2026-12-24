@@ -19,14 +19,31 @@ interface ProfileFormProps {
   userEmail: string
 }
 
+function formatNationalPhone(value: string) {
+  const cleaned = value.replace(/\D/g, "").slice(0, 11)
+  if (cleaned.length <= 2) return cleaned
+  const ddd = cleaned.slice(0, 2)
+  const rest = cleaned.slice(2)
+  if (rest.length <= 4) return `(${ddd}) ${rest}`
+  const split = rest.length === 9 ? 5 : 4
+  return `(${ddd}) ${rest.slice(0, split)}-${rest.slice(split)}`
+}
+
+function toNationalPhoneDisplay(phone: string | null | undefined) {
+  if (!phone) return ""
+  const digits = phone.replace(/\D/g, "")
+  const national = digits.startsWith("55") && digits.length >= 12 ? digits.slice(2) : digits
+  return formatNationalPhone(national)
+}
+
 export function ProfileForm({ profile, userEmail }: ProfileFormProps) {
   const [state, formAction] = useFormState(updateUserProfile, null)
   const [isEditMode, setIsEditMode] = useState(false)
   const [fullName, setFullName] = useState(profile.fullName || "")
   const [firstName, setFirstName] = useState("")
   const [lastName, setLastName] = useState("")
-  const [phone, setPhone] = useState(profile.phone || "")
-  const [originalPhone, setOriginalPhone] = useState(profile.phone || "")
+  const [phone, setPhone] = useState(() => toNationalPhoneDisplay(profile.phone))
+  const [originalPhone, setOriginalPhone] = useState(() => toNationalPhoneDisplay(profile.phone))
   const [countryCode, setCountryCode] = useState("+55")
   const [isProfessional, setIsProfessional] = useState(profile.isProfessional || false)
   const [skills, setSkills] = useState(profile.skills?.join(", ") || "")
@@ -58,12 +75,7 @@ export function ProfileForm({ profile, userEmail }: ProfileFormProps) {
     return { first: firstName, last: lastName }
   }
 
-  const formatPhone = (value: string) => {
-    const cleaned = value.replace(/\D/g, "")
-    if (cleaned.length <= 2) return cleaned
-    if (cleaned.length <= 7) return `(${cleaned.slice(0, 2)}) ${cleaned.slice(2)}`
-    return `(${cleaned.slice(0, 2)}) ${cleaned.slice(2, 7)}-${cleaned.slice(7)}`
-  }
+  const formatPhone = formatNationalPhone
 
   const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {}
@@ -141,8 +153,9 @@ export function ProfileForm({ profile, userEmail }: ProfileFormProps) {
   }
 
   const handlePhoneValidationSuccess = (validatedPhone: string) => {
-    setPhone(validatedPhone)
-    setOriginalPhone(validatedPhone)
+    const display = toNationalPhoneDisplay(validatedPhone)
+    setPhone(display)
+    setOriginalPhone(display)
     setPhoneValidated(true)
     setShowPhoneModal(false)
     if (errors.phoneValidation) {

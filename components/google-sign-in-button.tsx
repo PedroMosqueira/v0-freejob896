@@ -122,7 +122,7 @@ export function GoogleSignInButton({ onError, onLoadingChange }: GoogleSignInBut
 
   return (
     <>
-      <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" onReady={() => setScriptReady(true)} />
+      <Script src="https://accounts.google.com/gsi/client?hl=pt-BR" strategy="afterInteractive" onReady={() => setScriptReady(true)} />
       <div ref={containerRef} className="flex min-h-10 w-full justify-center" aria-label="Entrar com Google" />
     </>
   )

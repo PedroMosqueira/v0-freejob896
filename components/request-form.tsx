@@ -1,5 +1,6 @@
 "use client"
 
+import { formatCep } from "@/lib/format-cep"
 import type React from "react"
 import { useState, useRef, useEffect } from "react"
 import { clearPendingRequest, loadPendingRequest, type PendingRequestInput } from "@/lib/pending-request"
@@ -124,7 +125,7 @@ export default function RequestForm({
         setCity(formDraft.city)
         setNeighborhood(formDraft.neighborhood)
         setState(formDraft.state)
-        setCep(formDraft.cep)
+        setCep(formatCep(formDraft.cep))
         setLatitude(formDraft.latitude)
         setLongitude(formDraft.longitude)
         setUseAIChat(false)
@@ -635,10 +636,10 @@ export default function RequestForm({
   }
 
   const handleCepChange = (value: string) => {
-    const formatted = value.replace(/\D/g, "").slice(0, 8)
+    const formatted = formatCep(value)
     setCep(formatted)
 
-    if (formatted.length === 8) {
+    if (formatted.length === 9) {
       handleCepSearch(formatted)
     }
   }
@@ -867,6 +868,7 @@ export default function RequestForm({
                 </Label>
                 <div className="space-y-1">
                   <CategoryCombobox
+                    id="category"
                     value={category}
                     onValueChange={(value) => {
                       setCategory(value)
@@ -933,7 +935,8 @@ export default function RequestForm({
                     placeholder="00000-000"
                     value={cep}
                     onChange={(e) => handleCepChange(e.target.value)}
-                    maxLength={8}
+                    maxLength={9}
+                    inputMode="numeric"
                     className="text-sm sm:text-base"
                   />
                   {isLoadingCep && (

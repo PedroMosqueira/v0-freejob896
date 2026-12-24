@@ -654,7 +654,7 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
   // Bids live only in the chat, so the chat is the main action unless "Tenho Interesse" comes first.
   const isChatPrimaryAction = isRequester || currentNeed.status !== "aberto" || hasShownInterest
   const chatButtonLabel =
-    !isRequester && currentNeed.status === "aberto" ? "Abrir chat e enviar lance" : "Abrir chat"
+    !isRequester && currentNeed.status === "aberto" ? "Abrir chat e enviar proposta" : "Abrir chat"
   const isAwaitingReview =
     isRequester && currentNeed.status === "aguardando_avaliacao" && !!acceptedProposal && canRateProfessional
   const canRate = isRequester && currentNeed.status === "concluido" && canRateProfessional
@@ -863,7 +863,7 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
                   ))}
                 {email && !isRequester && hasShownInterest && currentNeed.status === "aberto" && (
                   <p className="text-center text-xs text-muted-foreground">
-                    Envie seu lance e converse com o solicitante pelo chat.
+                    Envie sua proposta e converse com o solicitante pelo chat.
                   </p>
                 )}
               </div>
@@ -1109,7 +1109,7 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
                       {visitResponseType === "accept" && (
                         <div className="space-y-1">
                           <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                            Valor do lance (mínimo R$ 50,00):
+                            Valor da proposta (mínimo R$ 50,00):
                           </label>
                           <input
                             type="number"

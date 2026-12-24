@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js"
 import { buildNotificationUrl, safeSendPush } from "@/lib/push-notifications-server"
 import { sendNotificationEmail } from "@/lib/email-notifications"
 import { FEATURES } from "@/lib/feature-flags"
-import { MINIMUM_BID } from "@/lib/pricing"
+import { formatCurrency, MINIMUM_BID } from "@/lib/pricing"
 import type {
   Need,
   NewNeedInput,
@@ -478,7 +478,7 @@ export async function addNeedProposal(params: {
     if (params.bidAmount != null) {
       const amount = Number(params.bidAmount)
       if (!Number.isFinite(amount) || amount < MINIMUM_BID || amount > MAX_BID_AMOUNT) {
-        throw new Error(`O valor precisa ser de pelo menos R$ ${MINIMUM_BID.toFixed(2)}.`)
+        throw new Error(`O valor precisa ser de pelo menos ${formatCurrency(MINIMUM_BID)}.`)
       }
     }
 
@@ -1324,7 +1324,7 @@ export async function declineProposal(proposalId: string) {
     await createNotification(
       proposal.professional_email,
       "Proposta recusada",
-      `Sua proposta para "${needData.title}" foi recusada. O pedido continua aberto e você pode enviar um novo lance.`,
+      `Sua proposta para "${needData.title}" foi recusada. O pedido continua aberto e você pode enviar uma nova proposta.`,
       "proposal",
       proposal.need_id,
       proposalId,
@@ -1363,7 +1363,7 @@ export async function professionalRespondToVisit(params: {
     if (params.bidAmount != null) {
       const amount = Number(params.bidAmount)
       if (!Number.isFinite(amount) || amount < MINIMUM_BID || amount > MAX_BID_AMOUNT) {
-        throw new Error(`O valor precisa ser de pelo menos R$ ${MINIMUM_BID.toFixed(2)}.`)
+        throw new Error(`O valor precisa ser de pelo menos ${formatCurrency(MINIMUM_BID)}.`)
       }
     }
 
@@ -2078,14 +2078,14 @@ export async function sendBidToChat({
     data: { user },
   } = await supabase.auth.getUser()
   if (!user?.email || user.email.toLowerCase() !== String(clientProfessionalEmail || "").toLowerCase()) {
-    throw new Error("Faça login para enviar um lance.")
+    throw new Error("Faça login para enviar uma proposta.")
   }
   const professionalEmail = user.email
   await assertActionRateLimit(`bid:${professionalEmail}:${needId}`, 10, 60 * 60)
 
   const parsedServiceAmount = Number(serviceAmount)
   if (!Number.isFinite(parsedServiceAmount) || parsedServiceAmount < MINIMUM_BID || parsedServiceAmount > MAX_BID_AMOUNT) {
-    throw new Error(`O lance precisa ser de pelo menos R$ ${MINIMUM_BID.toFixed(2)}.`)
+    throw new Error(`A proposta precisa ser de pelo menos ${formatCurrency(MINIMUM_BID)}.`)
   }
 
   const expenses = normalizeBidExpenses(rawExpenses)
@@ -2099,11 +2099,11 @@ export async function sendBidToChat({
     .eq("id", needId)
     .maybeSingle()
   if (!needRow || needRow.status !== "aberto") {
-    throw new Error("Este pedido não está mais aberto para lances.")
+    throw new Error("Este pedido não está mais aberto para propostas.")
   }
   const requesterEmail = String(needRow.requester_email || "")
   if (requesterEmail.toLowerCase() === professionalEmail.toLowerCase()) {
-    throw new Error("Você não pode enviar lance no seu próprio pedido.")
+    throw new Error("Você não pode enviar proposta no seu próprio pedido.")
   }
 
   await assertSlotAvailableForNeed({ professionalEmail, needId })
@@ -2158,7 +2158,7 @@ export async function sendBidToChat({
   const bidMessage: ChatMessage = {
     id: (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)) as string,
     email: professionalEmail,
-    text: `Enviou um lance de R$ ${bidAmount.toFixed(2)}`,
+    text: `Enviou uma proposta de ${formatCurrency(bidAmount)}`,
     createdAt: now,
     type: "bid",
     metadata: {
@@ -2184,8 +2184,8 @@ export async function sendBidToChat({
   if (needData) {
     await createNotification(
       requesterEmail,
-      "Novo lance recebido",
-      `Você recebeu um lance de R$ ${bidAmount.toFixed(2)} para "${needData.title}"`,
+      "Nova proposta recebida",
+      `Você recebeu uma proposta de ${formatCurrency(bidAmount)} para "${needData.title}"`,
       "proposal",
       needId,
       newProposal.id,

@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Check, AlertCircle } from "lucide-react"
 import { useState } from "react"
 import { SUBSCRIPTION_PRODUCTS } from "@/lib/stripe-products"
+import { formatCurrency } from "@/lib/pricing"
 
 interface Plan {
   id: string
@@ -142,7 +143,7 @@ export function UpgradePlansModal({ isOpen, onClose, userEmail, plans = [], need
 
                 <div className="mb-6 pb-4 border-b border-gray-200 dark:border-gray-700">
                   <div className="flex items-baseline gap-1">
-                    <span className="text-2xl sm:text-3xl font-bold">R$ {plan.price_monthly.toFixed(2)}</span>
+                    <span className="text-2xl sm:text-3xl font-bold">{formatCurrency(plan.price_monthly)}</span>
                     <span className="text-gray-600 dark:text-gray-400 text-xs sm:text-sm">/mês</span>
                   </div>
                 </div>

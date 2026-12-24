@@ -545,7 +545,7 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
                                   )}
                                   <div className="flex items-center justify-between text-base font-bold">
                                     <span className="text-gray-700 dark:text-gray-300">
-                                      {msg.metadata.expenses ? "Valor total:" : "Valor do servico:"}
+                                      {msg.metadata.expenses ? "Valor total:" : "Valor do serviço:"}
                                     </span>
                                     <span className="text-green-600 dark:text-green-400">
                                       {formatCurrency(msg.metadata.bidAmount)}
@@ -679,10 +679,10 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
                 disabled={myBidState !== "none"}
               >
                 {myBidState === "pending"
-                  ? "Lance enviado, aguardando resposta"
+                  ? "Proposta enviada, aguardando resposta"
                   : myBidState === "accepted"
-                    ? "Lance aceito"
-                    : "💰 Enviar Lance"}
+                    ? "Proposta aceita"
+                    : "Enviar proposta"}
               </Button>
               <WithdrawInterestControl
                 needId={need.id}

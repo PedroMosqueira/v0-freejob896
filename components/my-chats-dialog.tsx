@@ -333,7 +333,6 @@ export default function MyChatsDialog({ isOpen, onClose, currentUserEmail }: MyC
   return (
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-[600px] flex flex-col h-[80vh] bg-background border-0 shadow-none p-0">
-        <DialogTitle className="sr-only">Minhas Conversas</DialogTitle>
         <div className="border-b px-4 py-4 bg-background flex items-center gap-3">
           <Avatar className="h-10 w-10 flex-shrink-0 ring-2 ring-border">
             {currentUserProfile?.profileImageUrl && (
@@ -348,7 +347,7 @@ export default function MyChatsDialog({ isOpen, onClose, currentUserEmail }: MyC
             </AvatarFallback>
           </Avatar>
           <div className="flex-1">
-            <h2 className="text-lg font-semibold text-left">Minhas Conversas</h2>
+            <DialogTitle className="text-lg font-semibold text-left">Minhas Conversas</DialogTitle>
             <p className="text-sm text-muted-foreground text-left">
               Todos os seus chats ativos como solicitante ou profissional.
             </p>

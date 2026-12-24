@@ -64,6 +64,6 @@ export function describeWithdrawLock(policy: Extract<WithdrawPolicy, { allowed: 
   }).format(new Date(policy.availableAt))
 
   return policy.reason === "bid_pending"
-    ? `Lance enviado. Aguarde a resposta do cliente; você poderá desistir a partir das ${time}.`
+    ? `Proposta enviada. Aguarde a resposta do cliente; você poderá desistir a partir das ${time}.`
     : `O cliente já visualizou seu interesse. Você poderá desistir a partir das ${time} (2 horas após manifestar interesse).`
 }

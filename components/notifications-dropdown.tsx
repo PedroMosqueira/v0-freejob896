@@ -17,6 +17,7 @@ import {
 import { useNotifications } from "@/hooks/use-notifications"
 import { usePathname, useRouter } from "next/navigation"
 import { requestOpenNeed } from "@/lib/open-need"
+import { normalizeLegacyCopy } from "@/lib/legacy-copy"
 
 interface NotificationsDropdownProps {
   userEmail: string
@@ -252,12 +253,12 @@ export default function NotificationsDropdown({ userEmail }: NotificationsDropdo
                         <span className="text-2xl flex-shrink-0">{getNotificationIcon(notification.type)}</span>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between">
-                            <p className="text-sm font-medium text-gray-900 dark:text-white">{notification.title}</p>
+                            <p className="text-sm font-medium text-gray-900 dark:text-white">{normalizeLegacyCopy(notification.title)}</p>
                             {!notification.is_read && (
                               <span className="ml-2 h-2 w-2 rounded-full bg-blue-600 dark:bg-blue-400 flex-shrink-0" />
                             )}
                           </div>
-                          <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">{notification.message}</p>
+                          <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">{normalizeLegacyCopy(notification.message)}</p>
                           <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
                             {formatDate(notification.created_at)}
                           </p>
