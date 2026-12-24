@@ -21,6 +21,7 @@ import {
 } from "lucide-react"
 import { useState, useEffect } from "react"
 import { useAuth } from "@/hooks/use-auth"
+import { useToast } from "@/hooks/use-toast"
 import {
   updateNeedStatus,
   professionalMarkCompleted,
@@ -101,6 +102,9 @@ export default function NeedDetailsDialog({
   justPublished = false,
 }: NeedDetailsDialogProps) {
   const { email, isLoading: authLoading } = useAuth()
+  const { toast } = useToast()
+  const notifyError = (description: string) =>
+    toast({ title: "Algo deu errado", description, variant: "destructive" })
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
   const [showConfirmation, setShowConfirmation] = useState(false)
   const [hasMarkedAsCompleted, setHasMarkedAsCompleted] = useState(false)
@@ -352,13 +356,24 @@ export default function NeedDetailsDialog({
       // acceptProposal notifies the professional (bell + push) on the server.
       await acceptProposal(proposalId, currentNeed.id, email)
 
+      // The status badge and actions read currentNeed, so it must reflect the server's "aceito" right away.
+      const fresh = await getNeed(currentNeed.id).catch(() => undefined)
+      setCurrentNeed((prev) =>
+        fresh && prev.id === fresh.id
+          ? { ...prev, ...fresh, distance: prev.distance }
+          : { ...prev, status: prev.status === "aberto" ? "aceito" : prev.status },
+      )
       await fetchProposals()
       onStatusUpdate?.()
-      
-      alert("Proposta aceita com sucesso! Entre em contato com o profissional para combinar os detalhes.")
+
+      toast({
+        title: "Proposta aceita!",
+        description: "O serviço está em execução. Combine os detalhes com o profissional pelo chat.",
+        variant: "success",
+      })
     } catch (error) {
       console.error("Erro ao aceitar proposta:", error)
-      alert("Erro ao aceitar proposta. Tente novamente.")
+      notifyError(error instanceof Error && error.message ? error.message : "Erro ao aceitar proposta. Tente novamente.")
     } finally {
       setAcceptingProposalId(null)
     }
@@ -397,7 +412,7 @@ export default function NeedDetailsDialog({
     } catch (error) {
       setHasMarkedAsCompleted(false)
       console.error("Erro ao marcar como concluído:", error)
-      alert(error instanceof Error ? error.message : "Erro ao marcar serviço como concluído. Tente novamente.")
+      notifyError(error instanceof Error ? error.message : "Erro ao marcar serviço como concluído. Tente novamente.")
     } finally {
       setIsUpdatingStatus(false)
     }
@@ -412,7 +427,7 @@ export default function NeedDetailsDialog({
       onStatusUpdate?.()
     } catch (error) {
       console.error("Erro ao informar serviço não realizado:", error)
-      alert(error instanceof Error ? error.message : "Erro ao registrar. Tente novamente.")
+      notifyError(error instanceof Error ? error.message : "Erro ao registrar. Tente novamente.")
     } finally {
       setIsUpdatingStatus(false)
     }
@@ -425,7 +440,7 @@ export default function NeedDetailsDialog({
       onStatusUpdate?.()
     } catch (error) {
       console.error("Erro ao recusar proposta:", error)
-      alert(error instanceof Error ? error.message : "Erro ao recusar proposta. Tente novamente.")
+      notifyError(error instanceof Error ? error.message : "Erro ao recusar proposta. Tente novamente.")
     }
   }
 
@@ -440,7 +455,7 @@ export default function NeedDetailsDialog({
       onClose()
     } catch (error) {
       console.error("Erro ao cancelar serviço:", error)
-      alert(`Erro ao cancelar serviço: ${error instanceof Error ? error.message : "Tente novamente."}`)
+      notifyError(`Erro ao cancelar serviço: ${error instanceof Error ? error.message : "Tente novamente."}`)
     } finally {
       setIsUpdatingStatus(false)
     }
@@ -536,7 +551,7 @@ export default function NeedDetailsDialog({
       onStatusUpdate?.()
     } catch (error) {
       console.error("Erro ao responder à visita:", error)
-      alert(`Erro ao responder à visita: ${error instanceof Error ? error.message : "Tente novamente."}`)
+      notifyError(`Erro ao responder à visita: ${error instanceof Error ? error.message : "Tente novamente."}`)
     } finally {
       setIsRespondingToVisit(false)
     }
@@ -559,7 +574,7 @@ export default function NeedDetailsDialog({
       onClose()
     } catch (error) {
       console.error("Erro ao cancelar serviço:", error)
-      alert(`Erro ao cancelar serviço: ${error instanceof Error ? error.message : "Tente novamente."}`)
+      notifyError(`Erro ao cancelar serviço: ${error instanceof Error ? error.message : "Tente novamente."}`)
     } finally {
       setIsCancelingByProfessional(false)
     }
@@ -611,7 +626,7 @@ export default function NeedDetailsDialog({
       })
     } catch (error) {
       console.error("Erro ao abrir chat com profissional:", error)
-      alert("Erro ao abrir chat. Tente novamente.")
+      notifyError("Erro ao abrir chat. Tente novamente.")
     }
   }
 
@@ -676,7 +691,7 @@ export default function NeedDetailsDialog({
   const handleRateClick = () => {
     const target = getRatingTarget()
     if (!target) {
-      alert("Erro: Não foi possível encontrar o usuário para avaliar.")
+      notifyError("Erro: Não foi possível encontrar o usuário para avaliar.")
       return
     }
 
