@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { useState, useEffect } from "react"
+import { useToast } from "@/hooks/use-toast"
 import { formatCurrency, MINIMUM_BID } from "@/lib/pricing"
 import type { Need } from "@/lib/needs-store"
 import { sendBidToChat } from "@/lib/needs-store"
@@ -26,6 +27,7 @@ function parseMoney(value: string) {
 }
 
 export default function SendBidDialog({ need, isOpen, onClose, currentUserEmail, onSuccess }: SendBidDialogProps) {
+  const { toast } = useToast()
   const [bidAmount, setBidAmount] = useState("")
   const [isSending, setIsSending] = useState(false)
   const [includeExpenses, setIncludeExpenses] = useState(false)
@@ -59,7 +61,11 @@ export default function SendBidDialog({ need, isOpen, onClose, currentUserEmail,
 
   const handleSendBid = async () => {
     if (amount < MINIMUM_BID) {
-      alert(`O valor mínimo da proposta é ${formatCurrency(MINIMUM_BID)}`)
+      toast({
+        title: "Valor abaixo do mínimo",
+        description: `O valor mínimo da proposta é ${formatCurrency(MINIMUM_BID)}.`,
+        variant: "destructive",
+      })
       return
     }
 
@@ -78,7 +84,11 @@ export default function SendBidDialog({ need, isOpen, onClose, currentUserEmail,
       onClose()
     } catch (error) {
       console.error("Erro ao enviar proposta:", error)
-      alert(error instanceof Error && error.message ? error.message : "Erro ao enviar proposta. Tente novamente.")
+      toast({
+        title: "Não foi possível enviar a proposta",
+        description: error instanceof Error && error.message ? error.message : "Tente novamente.",
+        variant: "destructive",
+      })
     } finally {
       setIsSending(false)
     }

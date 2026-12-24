@@ -294,7 +294,9 @@ export async function filterNeeds({
       throw new Error("Falha ao buscar pedidos.")
     }
 
-    return (data || []) as Need[]
+    return (data || []).map((row) =>
+      mapSupabaseNeedToNeedType(row, (row.need_proposals || []).map(mapSupabaseProposalToNeedProposalType)),
+    )
   }
 
   if (near && !requesterEmail) {

@@ -10,6 +10,7 @@ import { startChat, type Need } from "@/lib/needs-store"
 import { useToast } from "@/hooks/use-toast"
 import { AlertCircle, Loader2, Heart } from "lucide-react"
 import { expressInterest } from "@/lib/interest-manager"
+import { INTEREST_AUTO_TEXT } from "@/lib/chat-auto-text"
 import { UpgradePlansModal } from "@/components/upgrade-plans-modal"
 import { WhatsAppVerificationPanel } from "@/components/whatsapp-verification-panel"
 import { mutate } from "swr"
@@ -64,7 +65,7 @@ export default function InterestDialog({ need, isOpen, onClose, currentUserEmail
         requesterEmail: need.requesterEmail,
         professionalEmail: userEmail,
         reason: "other",
-        customText: "Profissional manifestou interesse em seu serviço.",
+        customText: INTEREST_AUTO_TEXT,
       })
 
       toast({

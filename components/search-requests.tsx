@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast"
 import { OPEN_NEED_EVENT, takePendingOpenNeed, type OpenNeedRequest } from "@/lib/open-need"
 import { useAuth } from "@/hooks/use-auth"
 import NeedDetailsDialog from "./need-details-dialog"
+import { DialogErrorBoundary } from "./dialog-error-boundary"
 import InterestDialog from "./interest-dialog"
 import { ChatManagementDialog } from "./chat-management-dialog"
 import { calculateDistance, formatDistance } from "@/lib/calculate-distance"
@@ -688,16 +689,24 @@ function SearchRequests({
           )}
 
           {selectedNeedForDetails && (
-            <NeedDetailsDialog
-              need={selectedNeedForDetails}
-              isOpen={!!selectedNeedForDetails}
+            <DialogErrorBoundary
+              key={selectedNeedForDetails.id}
               onClose={() => {
                 setSelectedNeedForDetails(null)
                 setJustPublishedNeedId(null)
               }}
-              onStatusUpdate={performSearch}
-              justPublished={justPublishedNeedId === selectedNeedForDetails.id}
-            />
+            >
+              <NeedDetailsDialog
+                need={selectedNeedForDetails}
+                isOpen={!!selectedNeedForDetails}
+                onClose={() => {
+                  setSelectedNeedForDetails(null)
+                  setJustPublishedNeedId(null)
+                }}
+                onStatusUpdate={performSearch}
+                justPublished={justPublishedNeedId === selectedNeedForDetails.id}
+              />
+            </DialogErrorBoundary>
           )}
 
           <Dialog open={openingNeed} onOpenChange={(open) => !open && setOpeningNeed(false)}>

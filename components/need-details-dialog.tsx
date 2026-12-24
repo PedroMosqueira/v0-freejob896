@@ -22,6 +22,8 @@ import {
 import { useState, useEffect } from "react"
 import { useAuth } from "@/hooks/use-auth"
 import { useToast } from "@/hooks/use-toast"
+import { mutate } from "swr"
+import { ACTIVE_INTERESTS_KEY } from "@/lib/active-interests-client"
 import {
   updateNeedStatus,
   professionalMarkCompleted,
@@ -348,6 +350,16 @@ export default function NeedDetailsDialog({
     }
   }
 
+  // The status badge and actions read currentNeed, so it must reflect the server right after an action.
+  const refreshNeedFromServer = async () => {
+    const fresh = await getNeed(currentNeed.id).catch(() => undefined)
+    if (fresh) {
+      setCurrentNeed((prev) => (prev.id === fresh.id ? { ...prev, ...fresh, distance: prev.distance } : prev))
+    }
+    await fetchProposals(true)
+    onStatusUpdate?.()
+  }
+
   const handleAcceptProposal = async (proposalId: string) => {
     if (!email) return
 
@@ -356,19 +368,12 @@ export default function NeedDetailsDialog({
       // acceptProposal notifies the professional (bell + push) on the server.
       await acceptProposal(proposalId, currentNeed.id, email)
 
-      // The status badge and actions read currentNeed, so it must reflect the server's "aceito" right away.
-      const fresh = await getNeed(currentNeed.id).catch(() => undefined)
-      setCurrentNeed((prev) =>
-        fresh && prev.id === fresh.id
-          ? { ...prev, ...fresh, distance: prev.distance }
-          : { ...prev, status: prev.status === "aberto" ? "aceito" : prev.status },
-      )
-      await fetchProposals()
-      onStatusUpdate?.()
+      setCurrentNeed((prev) => ({ ...prev, status: prev.status === "aberto" ? "aceito" : prev.status }))
+      await refreshNeedFromServer()
 
       toast({
         title: "Proposta aceita!",
-        description: "O serviço está em execução. Combine os detalhes com o profissional pelo chat.",
+        description: "O profissional foi notificado e o serviço está em execução.",
         variant: "success",
       })
     } catch (error) {
@@ -407,8 +412,15 @@ export default function NeedDetailsDialog({
     try {
       await professionalMarkCompleted(currentNeed.id)
       setShowConfirmation(false)
-      onStatusUpdate?.()
-      await fetchProposals()
+      setCurrentNeed((prev) => ({ ...prev, status: "aguardando_avaliacao" }))
+      await refreshNeedFromServer()
+      void mutate(ACTIVE_INTERESTS_KEY)
+      window.dispatchEvent(new CustomEvent("freejob:need-changed", { detail: { needId: currentNeed.id } }))
+      toast({
+        title: "Serviço marcado como concluído",
+        description: "Agora o cliente pode avaliar o serviço. Você já pode avaliar o cliente.",
+        variant: "success",
+      })
     } catch (error) {
       setHasMarkedAsCompleted(false)
       console.error("Erro ao marcar como concluído:", error)
@@ -838,13 +850,15 @@ export default function NeedDetailsDialog({
                   <span className="truncate text-gray-700 dark:text-gray-300 font-medium hover:underline">
                     {requesterProfile?.name
                       ? requesterProfile.name.split(" ")[0]
-                      : "Cliente"}
+                      : "Solicitante"}
                   </span>
                 </Link>
-                <div className="flex items-center gap-1.5 text-gray-600 dark:text-gray-400">
-                  <Calendar className="h-3.5 w-3.5" />
-                  <span>{formatDateTime(currentNeed.createdAt)}</span>
-                </div>
+                {currentNeed.createdAt && !Number.isNaN(new Date(currentNeed.createdAt).getTime()) && (
+                  <div className="flex items-center gap-1.5 text-gray-600 dark:text-gray-400">
+                    <Calendar className="h-3.5 w-3.5" />
+                    <span>{formatDateTime(currentNeed.createdAt)}</span>
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap gap-1.5">
