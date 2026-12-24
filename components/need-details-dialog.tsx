@@ -128,6 +128,7 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
   const [showEditDialog, setShowEditDialog] = useState(false)
   const [currentImageIndex, setCurrentImageIndex] = useState(0)
   const [requesterProfile, setRequesterProfile] = useState<{
+    id: string | null
     name: string | null
     profileImageUrl: string | null
   } | null>(null)
@@ -306,7 +307,7 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
       const supabase = createSupabaseBrowserClient()
       const { data: userData, error: userError } = await supabase
         .from("users")
-        .select("full_name, profile_image_url")
+        .select("id, full_name, first_name, profile_image_url")
         .eq("email", currentNeed.requesterEmail)
         .single()
 
@@ -316,7 +317,8 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
         }
 
         setRequesterProfile({
-          name: userData?.full_name || null,
+          id: userData?.id || null,
+          name: userData?.full_name?.trim() || userData?.first_name?.trim() || null,
           profileImageUrl: userData?.profile_image_url || null,
         })
     } catch (error) {
@@ -752,7 +754,11 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <Link
-                  href={`/profile/${encodeURIComponent(currentNeed.requesterEmail)}`}
+                  href={requesterProfile?.id ? `/profile/${requesterProfile.id}` : "#"}
+                  aria-disabled={!requesterProfile?.id}
+                  onClick={(e) => {
+                    if (!requesterProfile?.id) e.preventDefault()
+                  }}
                   className="flex items-center gap-2 hover:opacity-80 transition-opacity cursor-pointer"
                 >
                   <Avatar className="h-6 w-6">
@@ -765,13 +771,13 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
                     <AvatarFallback className="text-xs bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300">
                       {requesterProfile?.name
                         ? requesterProfile.name.charAt(0).toUpperCase()
-                        : currentNeed.requesterEmail?.charAt(0).toUpperCase() || "?"}
+                        : "C"}
                     </AvatarFallback>
                   </Avatar>
                   <span className="truncate text-gray-700 dark:text-gray-300 font-medium hover:underline">
                     {requesterProfile?.name
                       ? requesterProfile.name.split(" ")[0]
-                      : currentNeed.requesterEmail?.split("@")[0] || "Usuário"}
+                      : "Cliente"}
                   </span>
                 </Link>
                 <div className="flex items-center gap-1.5 text-gray-600 dark:text-gray-400">

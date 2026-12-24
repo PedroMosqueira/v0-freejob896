@@ -40,13 +40,13 @@ export function ProfileHeader({ profile, isPublic = false }: ProfileHeaderProps)
         .join("")
         .toUpperCase()
         .slice(0, 2)
-    : profile.email[0].toUpperCase()
+    : (profile.email?.[0] ?? "?").toUpperCase()
 
   return (
     <div className="flex items-start gap-6 p-6 bg-card rounded-lg border">
       <div className="relative">
         <Avatar className="h-24 w-24">
-          <AvatarImage src={state?.imageUrl || profile.profileImageUrl} alt={profile.fullName || profile.email} />
+          <AvatarImage src={state?.imageUrl || profile.profileImageUrl} alt={profile.fullName || "Foto de perfil"} />
           <AvatarFallback className="text-2xl">{initials}</AvatarFallback>
         </Avatar>
         {!isPublic && (
@@ -81,7 +81,7 @@ export function ProfileHeader({ profile, isPublic = false }: ProfileHeaderProps)
           {profile.verifiedAt && <CheckCircle className="h-5 w-5 text-green-600" />}
         </div>
 
-        <p className="text-muted-foreground mb-3">{profile.email}</p>
+        {!isPublic && profile.email && <p className="text-muted-foreground mb-3">{profile.email}</p>}
 
         {profile.phone && (
           <div className="flex items-center gap-2 text-sm text-muted-foreground mb-3">
