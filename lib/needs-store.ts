@@ -774,7 +774,7 @@ export async function startChat(params: {
   needId: string
   requesterEmail: string
   professionalEmail: string
-  reason?: "visit" | "direct" | "other"
+  reason?: "direct" | "other"
   customText?: string
 }): Promise<ChatThread> {
   try {
@@ -792,11 +792,9 @@ export async function startChat(params: {
     }
 
     const defaultText =
-      params.reason === "visit"
-        ? "Profissional abriu o chat para avaliar o serviço no local. Conversem para acertar horário e valor."
-        : params.reason === "direct"
-          ? "Profissional abriu o chat para combinar os últimos detalhes do serviço."
-          : "Chat aberto. Conversem para combinar detalhes."
+      params.reason === "direct"
+        ? "Profissional abriu o chat para combinar os últimos detalhes do serviço."
+        : "Chat aberto. Conversem para combinar detalhes."
 
     const systemMsg: ChatMessage = {
       id: (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)) as string,
@@ -1182,8 +1180,8 @@ export async function acceptProposal(proposalId: string, needId: string, _client
       throw new Error("Apenas o solicitante pode aceitar propostas.")
     }
 
-    if (needData.status !== "aberto" && needData.status !== "aceito") {
-      throw new Error("Apenas pedidos abertos ou em avaliação podem ter propostas aceitas.")
+    if (needData.status !== "aberto") {
+      throw new Error("Apenas pedidos abertos podem ter propostas aceitas.")
     }
 
     const { data: proposalData, error: proposalError } = await supabase
@@ -1207,8 +1205,6 @@ export async function acceptProposal(proposalId: string, needId: string, _client
         "Este profissional ainda não confirmou que continua interessado depois que o pedido foi reaberto. Aguarde a confirmação dele.",
       )
     }
-
-    const isPostVisitBid = proposalData.status === "accepted_by_professional"
 
     // Claim the request first so two concurrent acceptances can't both succeed.
     let claimedNeed = false
@@ -1251,15 +1247,10 @@ export async function acceptProposal(proposalId: string, needId: string, _client
       )
     }
 
-    const notificationTitle = isPostVisitBid ? "Proposta de valor aceita!" : "Proposta aceita!"
-    const notificationMessage = isPostVisitBid
-      ? `Sua proposta de valor para "${needData.title}" foi aceita pelo solicitante. O serviço está pronto para iniciar!`
-      : `Sua proposta para "${needData.title}" foi aceita pelo solicitante`
-
     const notificationResult = await createNotification(
       proposalData.professional_email,
-      notificationTitle,
-      notificationMessage,
+      "Proposta aceita!",
+      `Sua proposta para "${needData.title}" foi aceita pelo solicitante`,
       "proposal",
       needId,
       proposalId,

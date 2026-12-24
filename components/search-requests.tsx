@@ -241,8 +241,6 @@ function SearchRequests({
         return "bg-green-500 text-white"
       case "open":
         return "bg-green-500 text-white"
-      case "visita-proposta":
-        return "bg-yellow-500 text-white"
       case "pending":
         return "bg-yellow-500 text-white"
       case "aceito":

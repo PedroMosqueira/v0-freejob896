@@ -57,7 +57,7 @@ export default function ChatDialog(props: ChatDialogProps) {
   const isRequester =
     !!need.requesterEmail && need.requesterEmail.toLowerCase() === currentUserEmail.toLowerCase()
   const mayNeedConfirmation =
-    isOpen && isRequester && (need.status === "aberto" || need.status === "visita-proposta")
+    isOpen && isRequester && need.status === "aberto"
   const { data, error, mutate } = useRequesterCancelState(need.id, mayNeedConfirmation)
 
   if (mayNeedConfirmation && !data && !error) {

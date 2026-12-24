@@ -47,7 +47,7 @@ type ServiceCounts = Pick<
 
 // Visitors can't read other users' finished needs under RLS, so only the aggregate counts are computed with the service role.
 // A cancellation is a professional dropping a job after being chosen (cancel_kind "after_chosen").
-// Declining after a visit ("after_visit") and withdrawing from an open request aren't counted.
+// Withdrawing from an open request isn't counted.
 async function countCompletedServices(email: string): Promise<ServiceCounts> {
   const service = createServiceClient()
 

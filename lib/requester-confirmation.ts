@@ -3,7 +3,7 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 import { DEADLINES } from "@/lib/plan-limits"
 
-const CONFIRMATION_STATUSES = ["aberto", "visita-proposta"]
+const CONFIRMATION_STATUSES = ["aberto"]
 const CLOSED_STATUSES = ["aguardando_avaliacao", "concluido", "nao_realizado", "cancelado"]
 
 export interface RequesterCancelState {
