@@ -1,5 +1,7 @@
 "use client"
 
+import { formatDateTime } from "@/lib/format-date"
+
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -230,15 +232,24 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
       }
       void fetchProposals(true)
     }
+    const handleNeedChanged = (event: Event) => {
+      const changedId = (event as CustomEvent<{ needId?: string }>).detail?.needId
+      if (!changedId || changedId === needId) {
+        void refresh()
+        onStatusUpdate?.()
+      }
+    }
     const interval = setInterval(refresh, 15000)
     document.addEventListener("visibilitychange", refresh)
     window.addEventListener("focus", refresh)
     window.addEventListener("new-notification", refresh)
+    window.addEventListener("freejob:need-changed", handleNeedChanged)
     return () => {
       clearInterval(interval)
       document.removeEventListener("visibilitychange", refresh)
       window.removeEventListener("focus", refresh)
       window.removeEventListener("new-notification", refresh)
+      window.removeEventListener("freejob:need-changed", handleNeedChanged)
     }
   }, [isOpen, currentNeed?.id])
 
@@ -782,7 +793,7 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
                 </Link>
                 <div className="flex items-center gap-1.5 text-gray-600 dark:text-gray-400">
                   <Calendar className="h-3.5 w-3.5" />
-                  <span>{new Date(currentNeed.createdAt).toLocaleDateString("pt-BR")}</span>
+                  <span>{formatDateTime(currentNeed.createdAt)}</span>
                 </div>
               </div>
 

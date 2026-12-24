@@ -1,5 +1,7 @@
 "use client"
 
+import { formatTime } from "@/lib/format-date"
+
 import useSWR from "swr"
 import { useAuth } from "@/hooks/use-auth"
 import { PLAN_FEATURES } from "@/lib/subscription-manager"
@@ -34,7 +36,7 @@ export function InterestsCounter({ compact = false }: { compact?: boolean }) {
   )
 
   const releaseTime = data.nextReleaseAt
-    ? new Date(data.nextReleaseAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+    ? formatTime(data.nextReleaseAt)
     : null
   const tooltip = [
     `Serviços simultâneos: ${activeInterests}/${limit} - ${planName}`,

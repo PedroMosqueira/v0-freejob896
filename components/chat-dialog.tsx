@@ -1,5 +1,7 @@
 "use client"
 
+import { formatTime } from "@/lib/format-date"
+
 import type React from "react"
 
 import { useState, useRef, useEffect, useCallback } from "react"
@@ -564,6 +566,9 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
                                         try {
                                           if (msg.metadata?.proposalId) {
                                             await acceptProposal(msg.metadata.proposalId, need.id, currentUserEmail)
+                                            window.dispatchEvent(
+                                              new CustomEvent("freejob:need-changed", { detail: { needId: need.id } }),
+                                            )
                                             toast({
                                               title: "Proposta aceita!",
                                               description: "O serviço está pronto para ser executado.",
@@ -594,6 +599,9 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
                                         try {
                                           if (msg.metadata?.proposalId) {
                                             await declineProposal(msg.metadata.proposalId)
+                                            window.dispatchEvent(
+                                              new CustomEvent("freejob:need-changed", { detail: { needId: need.id } }),
+                                            )
                                             toast({
                                               title: "Proposta recusada",
                                               description: "O profissional foi notificado.",
@@ -628,7 +636,7 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
                             )}
 
                             <span className="text-xs text-gray-500 dark:text-gray-400 mt-2 block">
-                              {new Date(msg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                              {formatTime(msg.createdAt)}
                             </span>
                           </div>
                         ) : (
@@ -649,7 +657,7 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
                                   : "text-gray-500 dark:text-gray-400",
                               )}
                             >
-                              {new Date(msg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                              {formatTime(msg.createdAt)}
                             </span>
                           </>
                         )}

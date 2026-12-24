@@ -17,6 +17,7 @@ interface FilterFormProps {
   category: string
   setCategory: (value: string) => void
   onSubmit: (e: React.FormEvent) => void
+  hideStatus?: boolean
 }
 
 export function FilterForm({
@@ -29,6 +30,7 @@ export function FilterForm({
   category,
   setCategory,
   onSubmit,
+  hideStatus = false,
 }: FilterFormProps) {
   return (
     <form onSubmit={onSubmit} className="space-y-3 px-4">
@@ -59,7 +61,7 @@ export function FilterForm({
           />
         </div>
 
-        <div className="flex flex-col gap-1">
+        <div className={hideStatus ? "hidden" : "flex flex-col gap-1"}>
           <Label htmlFor="search-status" className="text-sm font-medium">
             Status
           </Label>

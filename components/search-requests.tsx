@@ -131,7 +131,7 @@ function SearchRequests({
             q: searchTerm,
             cidade: city,
             categoria: category === "all" ? undefined : category,
-            status: status === "all" ? undefined : status,
+            status: "aberto",
             limit,
             offset: currentPage * limit,
             near: userLocation ? { ...userLocation, radiusKm } : undefined,
@@ -317,11 +317,13 @@ function SearchRequests({
     document.addEventListener("visibilitychange", refresh)
     window.addEventListener("focus", refresh)
     window.addEventListener("new-notification", refresh)
+    window.addEventListener("freejob:need-changed", refresh)
     return () => {
       clearInterval(interval)
       document.removeEventListener("visibilitychange", refresh)
       window.removeEventListener("focus", refresh)
       window.removeEventListener("new-notification", refresh)
+      window.removeEventListener("freejob:need-changed", refresh)
     }
   }, [])
 
@@ -502,6 +504,7 @@ function SearchRequests({
                   setCity={setCity}
                   status={status}
                   setStatus={setStatus}
+                  hideStatus={!showMyRequests && !showMyProfessionalServices}
                   category={category}
                   setCategory={setCategory}
                   onSubmit={handleSearch}

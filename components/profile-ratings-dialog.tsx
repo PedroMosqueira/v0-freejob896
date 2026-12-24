@@ -1,5 +1,7 @@
 "use client"
 
+import { formatDate } from "@/lib/format-date"
+
 import type { ReactNode } from "react"
 import { Star, User } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -80,7 +82,7 @@ export function ProfileRatingsDialog({ ratings, average, profileName, children }
                   <div className="flex min-w-0 flex-col">
                     <span className="truncate text-sm font-medium">{rating.raterName?.split(" ")[0] || "Usuário"}</span>
                     <time dateTime={rating.createdAt} className="text-xs text-muted-foreground">
-                      {new Date(rating.createdAt).toLocaleDateString("pt-BR")}
+                      {formatDate(rating.createdAt)}
                     </time>
                   </div>
                 </div>

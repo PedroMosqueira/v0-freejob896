@@ -1,5 +1,7 @@
 "use client"
 
+import { formatDate as formatDateInAppZone } from "@/lib/format-date"
+
 import { useState, useEffect } from "react"
 import { Bell, CheckCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -176,7 +178,7 @@ export default function NotificationsDropdown({ userEmail }: NotificationsDropdo
     if (diffMins < 60) return `${diffMins}m atrás`
     if (diffHours < 24) return `${diffHours}h atrás`
     if (diffDays < 7) return `${diffDays}d atrás`
-    return date.toLocaleDateString("pt-BR")
+    return formatDateInAppZone(date)
   }
 
   return (

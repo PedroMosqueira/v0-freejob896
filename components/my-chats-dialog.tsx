@@ -1,5 +1,7 @@
 "use client"
 
+import { formatRelativeDay } from "@/lib/format-date"
+
 import { useState, useEffect, useRef, useCallback } from "react"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -302,26 +304,7 @@ export default function MyChatsDialog({ isOpen, onClose, currentUserEmail }: MyC
   }
 
   const formatMessageDateTime = (dateString: string): string => {
-    const messageDate = new Date(dateString)
-    const now = new Date()
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-    const yesterday = new Date(today)
-    yesterday.setDate(yesterday.getDate() - 1)
-    const messageDay = new Date(messageDate.getFullYear(), messageDate.getMonth(), messageDate.getDate())
-
-    if (messageDay.getTime() === today.getTime()) {
-      return messageDate.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
-    }
-
-    if (messageDay.getTime() === yesterday.getTime()) {
-      return "Ontem"
-    }
-
-    if (messageDate.getFullYear() !== now.getFullYear()) {
-      return messageDate.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" })
-    }
-
-    return messageDate.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })
+    return formatRelativeDay(dateString)
   }
 
   if (selectedChatThread && selectedNeedForChat) {
