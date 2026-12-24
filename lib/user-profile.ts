@@ -27,6 +27,10 @@ export interface UserProfile {
   rating: number
   servicesExecuted: number
   requestsCompleted: number
+  /** Jobs the professional dropped after being chosen by the requester. */
+  professionalCancellations: number
+  /** Distinct requests where the professional was chosen (including the ones later cancelled). */
+  timesChosen: number
   totalServices: number
   verifiedAt?: string
   createdAt: string
@@ -36,16 +40,29 @@ export interface UserProfile {
 
 const ACCEPTED_PROPOSAL_STATUSES = ["accepted_by_requester", "accepted_by_professional"]
 
+type ServiceCounts = Pick<
+  UserProfile,
+  "servicesExecuted" | "requestsCompleted" | "professionalCancellations" | "timesChosen"
+>
+
 // Visitors can't read other users' finished needs under RLS, so only the aggregate counts are computed with the service role.
-async function countCompletedServices(email: string): Promise<{ servicesExecuted: number; requestsCompleted: number }> {
+// A cancellation is a professional dropping a job after being chosen (cancelService / declining after the visit),
+// both of which stamp cancelled_at. Withdrawing from an open request leaves cancelled_at empty and isn't counted.
+async function countCompletedServices(email: string): Promise<ServiceCounts> {
   const service = createServiceClient()
 
-  const [{ data: acceptedProposals }, { count: requestsCompleted }] = await Promise.all([
+  const [{ data: acceptedProposals }, { data: cancelledProposals }, { count: requestsCompleted }] = await Promise.all([
     service
       .from("need_proposals")
       .select("need_id")
       .ilike("professional_email", email)
       .in("status", ACCEPTED_PROPOSAL_STATUSES),
+    service
+      .from("need_proposals")
+      .select("need_id")
+      .ilike("professional_email", email)
+      .eq("status", "declined_by_professional")
+      .not("cancelled_at", "is", null),
     service
       .from("needs")
       .select("id", { count: "exact", head: true })
@@ -54,6 +71,8 @@ async function countCompletedServices(email: string): Promise<{ servicesExecuted
   ])
 
   const needIds = [...new Set((acceptedProposals ?? []).map((p) => p.need_id))]
+  const cancelledNeedIds = new Set((cancelledProposals ?? []).map((p) => p.need_id))
+  const timesChosen = new Set([...needIds, ...cancelledNeedIds]).size
   let servicesExecuted = 0
   if (needIds.length > 0) {
     const { count } = await service
@@ -64,7 +83,12 @@ async function countCompletedServices(email: string): Promise<{ servicesExecuted
     servicesExecuted = count ?? 0
   }
 
-  return { servicesExecuted, requestsCompleted: requestsCompleted ?? 0 }
+  return {
+    servicesExecuted,
+    requestsCompleted: requestsCompleted ?? 0,
+    professionalCancellations: cancelledNeedIds.size,
+    timesChosen,
+  }
 }
 
 export async function getUserProfile(email: string): Promise<UserProfile | null> {
@@ -89,7 +113,8 @@ export async function getUserProfile(email: string): Promise<UserProfile | null>
     return null
   }
 
-  const { servicesExecuted, requestsCompleted } = await countCompletedServices(data.email)
+  const { servicesExecuted, requestsCompleted, professionalCancellations, timesChosen } =
+    await countCompletedServices(data.email)
 
   const firstName = data.first_name || ""
   const lastName = data.last_name || ""
@@ -113,6 +138,8 @@ export async function getUserProfile(email: string): Promise<UserProfile | null>
     rating: data.rating || 0,
     servicesExecuted,
     requestsCompleted,
+    professionalCancellations,
+    timesChosen,
     totalServices: servicesExecuted + requestsCompleted,
     verifiedAt: data.verified_at,
     createdAt: data.created_at,
@@ -158,6 +185,8 @@ export async function getUserProfiles(emails: string[]): Promise<Record<string, 
       rating: user.rating || 0,
       servicesExecuted: 0,
       requestsCompleted: 0,
+      professionalCancellations: 0,
+      timesChosen: 0,
       totalServices: 0,
       verifiedAt: user.verified_at,
       createdAt: user.created_at,
@@ -188,7 +217,8 @@ export async function getPublicProfileById(
 
   if (error || !data) return null
 
-  const { servicesExecuted, requestsCompleted } = await countCompletedServices(data.email)
+  const { servicesExecuted, requestsCompleted, professionalCancellations, timesChosen } =
+    await countCompletedServices(data.email)
   const firstName = data.first_name || ""
   const lastName = data.last_name || ""
 
@@ -211,6 +241,8 @@ export async function getPublicProfileById(
       rating: data.rating || 0,
       servicesExecuted,
       requestsCompleted,
+      professionalCancellations,
+      timesChosen,
       totalServices: servicesExecuted + requestsCompleted,
       verifiedAt: data.verified_at,
       createdAt: data.created_at,
