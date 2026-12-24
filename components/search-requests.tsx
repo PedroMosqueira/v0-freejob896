@@ -652,8 +652,8 @@ function SearchRequests({
                               <span className={`px-2 py-0.5 rounded-full text-[10px] ${getStatusBadgeClass(need.status)}`}>
                                 {getNeedStatusLabel(need.status)}
                               </span>
-                              {hasProposedInterest && (
-                                <span className="text-green-400 font-semibold text-[10px]">Interesse enviado</span>
+  {hasProposedInterest && need.status === "aberto" && (
+  <span className="text-green-400 font-semibold text-[10px]">Interesse enviado</span>
                               )}
                             </div>
                             {need.description && (
