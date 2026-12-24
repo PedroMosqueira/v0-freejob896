@@ -1,8 +1,9 @@
 import { PlansPageWrapper } from "@/components/plans-page-wrapper"
 
 export const metadata = {
-  title: "Planos | Freejob",
-  description: "Escolha o plano que melhor se adapta às suas necessidades",
+  title: "Planos",
+  description: "Planos do Freejob para profissionais: comece grátis e assine para atender mais serviços ao mesmo tempo.",
+  alternates: { canonical: "/planos" },
 }
 
 export default function PlansPage() {

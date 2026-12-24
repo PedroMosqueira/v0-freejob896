@@ -1,5 +1,7 @@
 "use client"
 
+import { formatTime } from "@/lib/format-date"
+
 import type React from "react"
 
 import { useState, useRef, useEffect, useCallback } from "react"
@@ -304,55 +306,55 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
     }
   }, [messages])
 
-  useEffect(() => {
-    async function loadOtherUserProfile() {
-      if (!need) {
-        return
-      }
-
-      const otherUserEmail = need.requesterEmail === currentUserEmail ? need.professionalEmail : need.requesterEmail
-
-      if (!otherUserEmail) {
-        return
-      }
-
-      try {
-        const profile = await getUserProfile(otherUserEmail)
-        if (profile) {
-          setOtherUserProfile({
-            fullName: profile.fullName || otherUserEmail.split("@")[0],
-            photoUrl: profile.photoUrl,
-          })
-        } else {
-          setOtherUserProfile({
-            fullName: otherUserEmail.split("@")[0],
-          })
-        }
-      } catch (error) {
-        console.error("Error loading other user profile:", error)
-        setOtherUserProfile({
-          fullName: otherUserEmail.split("@")[0],
-        })
-      }
-    }
-
-    if (isOpen && need) {
-      loadOtherUserProfile()
-    }
-  }, [isOpen, need, currentUserEmail])
+  const [threadInfoLoaded, setThreadInfoLoaded] = useState(false)
 
   useEffect(() => {
+    let cancelled = false
     async function loadThreadInfo() {
       if (!chatThreadId) return
-
-      const thread = await getChatThreadById(chatThreadId)
-      if (thread) {
-        setChatThreadProfessionalEmail(thread.professionalEmail)
+      try {
+        const thread = await getChatThreadById(chatThreadId)
+        if (!cancelled && thread) setChatThreadProfessionalEmail(thread.professionalEmail)
+      } finally {
+        if (!cancelled) setThreadInfoLoaded(true)
       }
     }
 
     loadThreadInfo()
+    return () => {
+      cancelled = true
+    }
   }, [chatThreadId])
+
+  const isCurrentUserRequester =
+    !!need.requesterEmail && need.requesterEmail.toLowerCase() === currentUserEmail.toLowerCase()
+  // While a request is still open, need.professionalEmail is empty, so the thread says who the other side is.
+  const otherUserEmail = isCurrentUserRequester
+    ? chatThreadProfessionalEmail || need.professionalEmail
+    : need.requesterEmail
+  const otherUserRole = isCurrentUserRequester ? "Profissional" : "Solicitante"
+
+  useEffect(() => {
+    if (!isOpen) return
+    if (!otherUserEmail) {
+      if (threadInfoLoaded) setOtherUserProfile({ fullName: otherUserRole })
+      return
+    }
+
+    let cancelled = false
+    getUserProfile(otherUserEmail)
+      .then((profile) => {
+        if (cancelled) return
+        setOtherUserProfile({ fullName: profile?.fullName || otherUserRole, photoUrl: profile?.photoUrl })
+      })
+      .catch((error) => {
+        console.error("Error loading other user profile:", error)
+        if (!cancelled) setOtherUserProfile({ fullName: otherUserRole })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isOpen, otherUserEmail, otherUserRole, threadInfoLoaded])
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -393,10 +395,6 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
       setIsSending(false)
     }
   }
-
-  const otherUserEmail = need.requesterEmail === currentUserEmail ? need.professionalEmail : need.requesterEmail
-  const isOtherUserProfessional = need.professionalEmail === otherUserEmail
-  const otherUserRole = isOtherUserProfessional ? "Profissional" : "Solicitante"
 
   const otherUserFirstName = otherUserProfile?.fullName ? otherUserProfile.fullName.split(" ")[0] : "Carregando..."
 
@@ -547,7 +545,7 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
                                   )}
                                   <div className="flex items-center justify-between text-base font-bold">
                                     <span className="text-gray-700 dark:text-gray-300">
-                                      {msg.metadata.expenses ? "Valor total:" : "Valor do servico:"}
+                                      {msg.metadata.expenses ? "Valor total:" : "Valor do serviço:"}
                                     </span>
                                     <span className="text-green-600 dark:text-green-400">
                                       {formatCurrency(msg.metadata.bidAmount)}
@@ -564,6 +562,9 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
                                         try {
                                           if (msg.metadata?.proposalId) {
                                             await acceptProposal(msg.metadata.proposalId, need.id, currentUserEmail)
+                                            window.dispatchEvent(
+                                              new CustomEvent("freejob:need-changed", { detail: { needId: need.id } }),
+                                            )
                                             toast({
                                               title: "Proposta aceita!",
                                               description: "O serviço está pronto para ser executado.",
@@ -594,6 +595,9 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
                                         try {
                                           if (msg.metadata?.proposalId) {
                                             await declineProposal(msg.metadata.proposalId)
+                                            window.dispatchEvent(
+                                              new CustomEvent("freejob:need-changed", { detail: { needId: need.id } }),
+                                            )
                                             toast({
                                               title: "Proposta recusada",
                                               description: "O profissional foi notificado.",
@@ -628,7 +632,7 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
                             )}
 
                             <span className="text-xs text-gray-500 dark:text-gray-400 mt-2 block">
-                              {new Date(msg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                              {formatTime(msg.createdAt)}
                             </span>
                           </div>
                         ) : (
@@ -649,7 +653,7 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
                                   : "text-gray-500 dark:text-gray-400",
                               )}
                             >
-                              {new Date(msg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                              {formatTime(msg.createdAt)}
                             </span>
                           </>
                         )}
@@ -675,10 +679,10 @@ function ChatDialogContent({ need, isOpen, onClose, currentUserEmail, chatThread
                 disabled={myBidState !== "none"}
               >
                 {myBidState === "pending"
-                  ? "Lance enviado, aguardando resposta"
+                  ? "Proposta enviada, aguardando resposta"
                   : myBidState === "accepted"
-                    ? "Lance aceito"
-                    : "💰 Enviar Lance"}
+                    ? "Proposta aceita"
+                    : "Enviar proposta"}
               </Button>
               <WithdrawInterestControl
                 needId={need.id}

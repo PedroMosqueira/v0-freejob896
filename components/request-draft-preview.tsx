@@ -41,7 +41,6 @@ interface RequestDraftPreviewProps {
 export function getMissingFields(info: DraftInfo): string[] {
   return [
     !info.title?.trim() && "título",
-    !info.description?.trim() && "descrição",
     !info.city && "localização",
   ].filter(Boolean) as string[]
 }

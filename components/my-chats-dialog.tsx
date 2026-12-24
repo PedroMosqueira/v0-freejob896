@@ -1,5 +1,7 @@
 "use client"
 
+import { formatRelativeDay } from "@/lib/format-date"
+
 import { useState, useEffect, useRef, useCallback } from "react"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -302,26 +304,7 @@ export default function MyChatsDialog({ isOpen, onClose, currentUserEmail }: MyC
   }
 
   const formatMessageDateTime = (dateString: string): string => {
-    const messageDate = new Date(dateString)
-    const now = new Date()
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-    const yesterday = new Date(today)
-    yesterday.setDate(yesterday.getDate() - 1)
-    const messageDay = new Date(messageDate.getFullYear(), messageDate.getMonth(), messageDate.getDate())
-
-    if (messageDay.getTime() === today.getTime()) {
-      return messageDate.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
-    }
-
-    if (messageDay.getTime() === yesterday.getTime()) {
-      return "Ontem"
-    }
-
-    if (messageDate.getFullYear() !== now.getFullYear()) {
-      return messageDate.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" })
-    }
-
-    return messageDate.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })
+    return formatRelativeDay(dateString)
   }
 
   if (selectedChatThread && selectedNeedForChat) {
@@ -350,7 +333,6 @@ export default function MyChatsDialog({ isOpen, onClose, currentUserEmail }: MyC
   return (
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-[600px] flex flex-col h-[80vh] bg-background border-0 shadow-none p-0">
-        <DialogTitle className="sr-only">Minhas Conversas</DialogTitle>
         <div className="border-b px-4 py-4 bg-background flex items-center gap-3">
           <Avatar className="h-10 w-10 flex-shrink-0 ring-2 ring-border">
             {currentUserProfile?.profileImageUrl && (
@@ -365,7 +347,7 @@ export default function MyChatsDialog({ isOpen, onClose, currentUserEmail }: MyC
             </AvatarFallback>
           </Avatar>
           <div className="flex-1">
-            <h2 className="text-lg font-semibold text-left">Minhas Conversas</h2>
+            <DialogTitle className="text-lg font-semibold text-left">Minhas Conversas</DialogTitle>
             <p className="text-sm text-muted-foreground text-left">
               Todos os seus chats ativos como solicitante ou profissional.
             </p>

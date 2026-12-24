@@ -99,7 +99,7 @@ export function WithdrawInterestControl({ needId, revalidationKey, onWithdrawn }
   return (
     <div className="flex flex-col gap-2 rounded-md border border-destructive/40 p-3" role="group" aria-label="Confirmar desistência">
       <p className="text-xs leading-relaxed text-muted-foreground">
-        {policy.reason === "bid_timeout" ? "Seu lance será cancelado. " : ""}
+        {policy.reason === "bid_timeout" ? "Sua proposta será cancelada. " : ""}
         Sua vaga de serviço simultâneo é liberada na hora e o chat é encerrado. Você pode manifestar interesse
         novamente depois.
       </p>

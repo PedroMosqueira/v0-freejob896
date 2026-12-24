@@ -1,5 +1,7 @@
 "use client"
 
+import { formatDateTime } from "@/lib/format-date"
+
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -88,9 +90,16 @@ interface NeedDetailsDialogProps {
   isOpen: boolean
   onClose: () => void
   onStatusUpdate?: () => void
-}
-
-export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdate }: NeedDetailsDialogProps) {
+  justPublished?: boolean
+  }
+  
+export default function NeedDetailsDialog({
+  need,
+  isOpen,
+  onClose,
+  onStatusUpdate,
+  justPublished = false,
+}: NeedDetailsDialogProps) {
   const { email, isLoading: authLoading } = useAuth()
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
   const [showConfirmation, setShowConfirmation] = useState(false)
@@ -128,6 +137,7 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
   const [showEditDialog, setShowEditDialog] = useState(false)
   const [currentImageIndex, setCurrentImageIndex] = useState(0)
   const [requesterProfile, setRequesterProfile] = useState<{
+    id: string | null
     name: string | null
     profileImageUrl: string | null
   } | null>(null)
@@ -229,15 +239,24 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
       }
       void fetchProposals(true)
     }
+    const handleNeedChanged = (event: Event) => {
+      const changedId = (event as CustomEvent<{ needId?: string }>).detail?.needId
+      if (!changedId || changedId === needId) {
+        void refresh()
+        onStatusUpdate?.()
+      }
+    }
     const interval = setInterval(refresh, 15000)
     document.addEventListener("visibilitychange", refresh)
     window.addEventListener("focus", refresh)
     window.addEventListener("new-notification", refresh)
+    window.addEventListener("freejob:need-changed", handleNeedChanged)
     return () => {
       clearInterval(interval)
       document.removeEventListener("visibilitychange", refresh)
       window.removeEventListener("focus", refresh)
       window.removeEventListener("new-notification", refresh)
+      window.removeEventListener("freejob:need-changed", handleNeedChanged)
     }
   }, [isOpen, currentNeed?.id])
 
@@ -306,7 +325,7 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
       const supabase = createSupabaseBrowserClient()
       const { data: userData, error: userError } = await supabase
         .from("users")
-        .select("full_name, profile_image_url")
+        .select("id, full_name, first_name, profile_image_url")
         .eq("email", currentNeed.requesterEmail)
         .single()
 
@@ -316,7 +335,8 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
         }
 
         setRequesterProfile({
-          name: userData?.full_name || null,
+          id: userData?.id || null,
+          name: userData?.full_name?.trim() || userData?.first_name?.trim() || null,
           profileImageUrl: userData?.profile_image_url || null,
         })
     } catch (error) {
@@ -638,10 +658,12 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
   const canCancelService = email === currentNeed.requesterEmail && !isClosedStatus
   const isRequester = email === currentNeed.requesterEmail
   const canCancelExecution = isRequester && currentNeed.status === "aceito"
+  const showPublishedGuide =
+    justPublished && isRequester && currentNeed.status === "aberto" && proposals.length === 0
   // Bids live only in the chat, so the chat is the main action unless "Tenho Interesse" comes first.
   const isChatPrimaryAction = isRequester || currentNeed.status !== "aberto" || hasShownInterest
   const chatButtonLabel =
-    !isRequester && currentNeed.status === "aberto" ? "Abrir chat e enviar lance" : "Abrir chat"
+    !isRequester && currentNeed.status === "aberto" ? "Abrir chat e enviar proposta" : "Abrir chat"
   const isAwaitingReview =
     isRequester && currentNeed.status === "aguardando_avaliacao" && !!acceptedProposal && canRateProfessional
   const canRate = isRequester && currentNeed.status === "concluido" && canRateProfessional
@@ -676,7 +698,11 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
 
   return (
     <>
-      <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      {/* Hidden (not unmounted) while a chat opened from here is showing, so only one modal is on screen. */}
+      <Dialog
+        open={isOpen && !selectedProfessionalChat && !selectedNeedForChatManagement}
+        onOpenChange={(open) => !open && onClose()}
+      >
         <DialogContent className="w-[95vw] sm:max-w-[380px] md:max-w-[420px] lg:max-w-[450px] flex flex-col max-h-[90vh] md:max-h-[85vh] lg:max-h-[80vh] p-0 gap-0 overflow-y-auto [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-gray-300 dark:[&::-webkit-scrollbar-thumb]:bg-gray-600 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-gray-400 dark:[&::-webkit-scrollbar-thumb]:hover:bg-gray-500">
           {currentNeed.images && currentNeed.images.length > 0 && (
             <div className="relative w-full h-[380px] sm:h-[380px] md:h-[420px] lg:h-[450px] bg-gray-100 dark:bg-gray-800 flex-shrink-0 overflow-hidden">
@@ -740,6 +766,28 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
             </div>
           )}
 
+          {showPublishedGuide && (
+            <div className="px-6 pt-5">
+              <div
+                role="status"
+                className="flex flex-col gap-3 rounded-lg border border-green-200 bg-green-50 p-4 text-green-900 dark:border-green-900 dark:bg-green-950/60 dark:text-green-100"
+              >
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="h-5 w-5 flex-shrink-0 text-green-600 dark:text-green-400" aria-hidden="true" />
+                  <p className="text-base font-semibold">Pedido publicado! Agora é só aguardar.</p>
+                </div>
+                <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm leading-relaxed">
+                  <li>Profissionais da sua região já estão vendo o seu pedido.</li>
+                  <li>Quando alguém tiver interesse, você recebe uma notificação.</li>
+                  <li>Aí é só abrir o chat, conversar e escolher a melhor proposta.</li>
+                </ol>
+                <p className="text-sm leading-relaxed opacity-90">
+                  Você não precisa fazer mais nada agora. O pedido fica salvo em Minhas Solicitações.
+                </p>
+              </div>
+            </div>
+          )}
+
           <div className="px-6 pt-4">
             <DialogHeader className="pb-3">
               <div className="flex items-center justify-between">
@@ -752,7 +800,11 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <Link
-                  href={`/profile/${encodeURIComponent(currentNeed.requesterEmail)}`}
+                  href={requesterProfile?.id ? `/profile/${requesterProfile.id}` : "#"}
+                  aria-disabled={!requesterProfile?.id}
+                  onClick={(e) => {
+                    if (!requesterProfile?.id) e.preventDefault()
+                  }}
                   className="flex items-center gap-2 hover:opacity-80 transition-opacity cursor-pointer"
                 >
                   <Avatar className="h-6 w-6">
@@ -765,18 +817,18 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
                     <AvatarFallback className="text-xs bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300">
                       {requesterProfile?.name
                         ? requesterProfile.name.charAt(0).toUpperCase()
-                        : currentNeed.requesterEmail?.charAt(0).toUpperCase() || "?"}
+                        : "C"}
                     </AvatarFallback>
                   </Avatar>
                   <span className="truncate text-gray-700 dark:text-gray-300 font-medium hover:underline">
                     {requesterProfile?.name
                       ? requesterProfile.name.split(" ")[0]
-                      : currentNeed.requesterEmail?.split("@")[0] || "Usuário"}
+                      : "Cliente"}
                   </span>
                 </Link>
                 <div className="flex items-center gap-1.5 text-gray-600 dark:text-gray-400">
                   <Calendar className="h-3.5 w-3.5" />
-                  <span>{new Date(currentNeed.createdAt).toLocaleDateString("pt-BR")}</span>
+                  <span>{formatDateTime(currentNeed.createdAt)}</span>
                 </div>
               </div>
 
@@ -821,7 +873,14 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
                   </Button>
                 )}
 
-                {email &&
+                {showPublishedGuide ? (
+                  <Button
+                    className="h-12 w-full bg-blue-600 text-base font-semibold text-white shadow-md shadow-blue-600/25 hover:bg-blue-700"
+                    onClick={onClose}
+                  >
+                    Entendi, ver meus pedidos
+                  </Button>
+                ) : email &&
                   (isChatPrimaryAction ? (
                     <Button
                       className="h-12 w-full gap-2 bg-blue-600 text-base font-semibold text-white shadow-md shadow-blue-600/25 hover:bg-blue-700"
@@ -842,7 +901,7 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
                   ))}
                 {email && !isRequester && hasShownInterest && currentNeed.status === "aberto" && (
                   <p className="text-center text-xs text-muted-foreground">
-                    Envie seu lance e converse com o solicitante pelo chat.
+                    Envie sua proposta e converse com o solicitante pelo chat.
                   </p>
                 )}
               </div>
@@ -894,19 +953,14 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
                                     <p className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
                                       Resumo de Valores:
                                     </p>
-                                    <div className="space-y-1.5 text-xs">
-                                      <div className="flex justify-between pb-1.5 border-b border-gray-200 dark:border-gray-600">
-                                        <span className="text-gray-600 dark:text-gray-400">Profissional recebe:</span>
-                                        <span className="font-semibold text-green-600 dark:text-green-400">
-                                          {formatCurrency(proposal.bid_amount)}
-                                        </span>
-                                      </div>
-                                      <div className="flex justify-between font-bold pt-1.5">
-                                        <span className="text-gray-700 dark:text-gray-300">Você pagará:</span>
+                                    <div className="flex flex-col gap-1 text-xs">
+                                      <div className="flex justify-between font-bold">
+                                        <span className="text-gray-700 dark:text-gray-300">Valor combinado:</span>
                                         <span className="text-blue-600 dark:text-blue-400">
                                           {formatCurrency(proposal.bid_amount)}
                                         </span>
                                       </div>
+                                      <p className="text-gray-600 dark:text-gray-400">Pago diretamente ao profissional.</p>
                                     </div>
                                   </div>
                                 )}
@@ -997,19 +1051,14 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
                               </div>
 
                               {proposal.bid_amount && (
-                                <div className="space-y-1.5 text-xs bg-gray-50 dark:bg-gray-700 p-2 rounded">
-                                  <div className="flex justify-between text-gray-600 dark:text-gray-400">
-                                    <span>Profissional recebe:</span>
-                                    <span className="font-semibold text-green-600 dark:text-green-400">
-                                      {formatCurrency(proposal.bid_amount)}
-                                    </span>
-                                  </div>
-                                  <div className="flex justify-between font-semibold border-t border-gray-200 dark:border-gray-600 pt-1">
-                                    <span className="text-gray-700 dark:text-gray-300">Você paga:</span>
+                                <div className="flex flex-col gap-1 text-xs bg-gray-50 dark:bg-gray-700 p-2 rounded">
+                                  <div className="flex justify-between font-semibold">
+                                    <span className="text-gray-700 dark:text-gray-300">Valor combinado:</span>
                                     <span className="text-blue-600 dark:text-blue-400">
                                       {formatCurrency(proposal.bid_amount)}
                                     </span>
                                   </div>
+                                  <p className="text-gray-600 dark:text-gray-400">Pago diretamente ao profissional.</p>
                                 </div>
                               )}
 
@@ -1098,7 +1147,7 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
                       {visitResponseType === "accept" && (
                         <div className="space-y-1">
                           <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                            Valor do lance (mínimo R$ 50,00):
+                            Valor da proposta (mínimo R$ 50,00):
                           </label>
                           <input
                             type="number"
@@ -1110,17 +1159,14 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
                             className="w-full px-3 py-2 text-sm border rounded dark:bg-gray-800 dark:border-gray-600 dark:text-gray-100"
                           />
                           {visitBidAmount && Number(visitBidAmount) >= 50 && (
-                            <div className="p-2 bg-blue-50 dark:bg-blue-950 rounded space-y-1 text-xs">
-                              <div className="flex justify-between">
-                                <span>Seu lance:</span>
-                                <span>{formatCurrency(Number(visitBidAmount))}</span>
-                              </div>
-                              <div className="flex justify-between font-semibold border-t border-blue-200 dark:border-blue-800 pt-1">
-                                <span>Cliente pagará:</span>
+                            <div className="p-2 bg-blue-50 dark:bg-blue-950 rounded flex flex-col gap-1 text-xs">
+                              <div className="flex justify-between font-semibold">
+                                <span>Valor da sua proposta:</span>
                                 <span className="text-blue-600 dark:text-blue-400">
                                   {formatCurrency(Number(visitBidAmount))}
                                 </span>
                               </div>
+                              <p className="text-gray-600 dark:text-gray-400">O cliente paga diretamente a você.</p>
                             </div>
                           )}
                         </div>

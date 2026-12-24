@@ -1,5 +1,6 @@
 "use client"
 
+import { formatCep } from "@/lib/format-cep"
 import type React from "react"
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -185,10 +186,10 @@ export default function EditNeedDialog({ need, isOpen, onClose, onSuccess }: Edi
   }
 
   const handleCepChange = (value: string) => {
-    const formatted = value.replace(/\D/g, "").slice(0, 8)
+    const formatted = formatCep(value)
     setCep(formatted)
 
-    if (formatted.length === 8) {
+    if (formatted.length === 9) {
       handleCepSearch(formatted)
     }
   }
@@ -405,7 +406,8 @@ export default function EditNeedDialog({ need, isOpen, onClose, onSuccess }: Edi
                   placeholder="00000-000"
                   value={cep}
                   onChange={(e) => handleCepChange(e.target.value)}
-                  maxLength={8}
+                  maxLength={9}
+                    inputMode="numeric"
                 />
                 {isLoadingCep && (
                   <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />

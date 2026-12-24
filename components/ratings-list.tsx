@@ -1,5 +1,7 @@
 "use client"
 
+import { formatDate } from "@/lib/format-date"
+
 import { useEffect, useState } from "react"
 import { Star, User } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -71,7 +73,7 @@ export function RatingsList({ userEmail, onRatingsLoaded }: RatingsListProps) {
                 <div>
                   <CardTitle className="text-base">{rating.raterName || "Usuário"}</CardTitle>
                   <p className="text-xs text-muted-foreground">
-                    {new Date(rating.createdAt).toLocaleDateString("pt-BR")}
+                    {formatDate(rating.createdAt)}
                   </p>
                 </div>
               </div>

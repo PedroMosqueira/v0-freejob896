@@ -1,5 +1,7 @@
 "use client"
 
+import { formatDate as formatDateInAppZone } from "@/lib/format-date"
+
 import { useState, useEffect } from "react"
 import { Bell, CheckCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -13,7 +15,9 @@ import {
   type Notification,
 } from "@/lib/notifications-store"
 import { useNotifications } from "@/hooks/use-notifications"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
+import { requestOpenNeed } from "@/lib/open-need"
+import { normalizeLegacyCopy } from "@/lib/legacy-copy"
 
 interface NotificationsDropdownProps {
   userEmail: string
@@ -25,6 +29,7 @@ export default function NotificationsDropdown({ userEmail }: NotificationsDropdo
   const [unreadCount, setUnreadCount] = useState(0)
   const [loading, setLoading] = useState(false)
   const router = useRouter()
+  const pathname = usePathname()
 
   useNotifications()
 
@@ -57,6 +62,20 @@ export default function NotificationsDropdown({ userEmail }: NotificationsDropdo
       window.removeEventListener("new-notification", handleNewNotification)
     }
   }, [userEmail])
+
+  useEffect(() => {
+    if (!isOpen) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsOpen(false)
+    }
+    const handleClosePopovers = () => setIsOpen(false)
+    window.addEventListener("keydown", handleKeyDown)
+    window.addEventListener("freejob:close-popovers", handleClosePopovers)
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown)
+      window.removeEventListener("freejob:close-popovers", handleClosePopovers)
+    }
+  }, [isOpen])
 
   const loadNotifications = async () => {
     try {
@@ -98,19 +117,28 @@ export default function NotificationsDropdown({ userEmail }: NotificationsDropdo
     }
   }
 
-  const handleNotificationClick = async (notification: Notification) => {
-    await handleMarkAsRead(notification.id)
+  const handleNotificationClick = (notification: Notification) => {
     setIsOpen(false)
+    if (!notification.is_read) {
+      setNotifications((current) => current.map((n) => (n.id === notification.id ? { ...n, is_read: true } : n)))
+      setUnreadCount((count) => Math.max(0, count - 1))
+      void markAsRead(notification.id).catch((error) => console.error("Error marking notification as read:", error))
+    }
 
     if (notification.type === "rating") {
       router.push("/profile#avaliacoes")
       return
     }
 
-    if (notification.related_need_id) {
-      const event = new CustomEvent("openNeed", { detail: notification.related_need_id })
-      window.dispatchEvent(event)
+    const needId = notification.related_need_id
+    if (!needId) return
+    const chat = notification.type === "message" || notification.type === "new_message"
+
+    if (pathname !== "/") {
+      router.push(`/?pedido=${encodeURIComponent(needId)}${chat ? "&chat=1" : ""}`)
+      return
     }
+    requestOpenNeed({ needId, chat })
   }
 
   const getNotificationIcon = (type: string) => {
@@ -162,7 +190,7 @@ export default function NotificationsDropdown({ userEmail }: NotificationsDropdo
     if (diffMins < 60) return `${diffMins}m atrás`
     if (diffHours < 24) return `${diffHours}h atrás`
     if (diffDays < 7) return `${diffDays}d atrás`
-    return date.toLocaleDateString("pt-BR")
+    return formatDateInAppZone(date)
   }
 
   return (
@@ -225,12 +253,12 @@ export default function NotificationsDropdown({ userEmail }: NotificationsDropdo
                         <span className="text-2xl flex-shrink-0">{getNotificationIcon(notification.type)}</span>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between">
-                            <p className="text-sm font-medium text-gray-900 dark:text-white">{notification.title}</p>
+                            <p className="text-sm font-medium text-gray-900 dark:text-white">{normalizeLegacyCopy(notification.title)}</p>
                             {!notification.is_read && (
                               <span className="ml-2 h-2 w-2 rounded-full bg-blue-600 dark:bg-blue-400 flex-shrink-0" />
                             )}
                           </div>
-                          <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">{notification.message}</p>
+                          <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">{normalizeLegacyCopy(notification.message)}</p>
                           <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
                             {formatDate(notification.created_at)}
                           </p>

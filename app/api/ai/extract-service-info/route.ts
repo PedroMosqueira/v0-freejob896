@@ -22,7 +22,7 @@ const serviceSchema = z.object({
   title: z.string().describe("Título curto e específico, até 60 caracteres, sem ponto final"),
   description: z
     .string()
-    .describe("Descrição clara em primeira pessoa, 2 a 4 frases, só com fatos informados pelo cliente"),
+    .describe("Reescrita em primeira pessoa, 1 a 3 frases, apenas com o que o cliente escreveu, sem frases novas"),
   category: z.enum(officialCategories),
   categoryConfidence: z.enum(["alta", "media", "baixa"]),
   remote: z
@@ -49,10 +49,11 @@ TÍTULO
 - Nunca use "Solicitação de", "Preciso de" ou "Serviço de".
 
 DESCRIÇÃO
-- Primeira pessoa ("Preciso...", "Tenho..."), português correto, 2 a 4 frases.
-- Reescreva com clareza o que o cliente disse: o problema, onde fica, tamanho/quantidade e urgência, quando informados.
-- NÃO invente detalhes (marcas, medidas, prazos, urgência, valores, cômodos) que o cliente não disse.
-- Não inclua localização nem saudações. Proibido encher linguiça: nada de "por um profissional qualificado", "o quanto antes", "atendimento de qualidade". Se o cliente disse pouco, 1 ou 2 frases bastam.
+- Sua única tarefa aqui é REESCREVER o que o cliente disse, em primeira pessoa ("Preciso...", "Tenho...") e português correto. Cada frase da descrição precisa corresponder a algo que o cliente escreveu.
+- NÃO acrescente nenhuma frase ou informação nova: nada sobre quem deve fazer o serviço (ex.: "deve ser realizado por um eletricista qualificado"), exigências, garantia, qualidade, prazos, urgência, marcas, medidas, valores ou cômodos que o cliente não disse.
+- Não inclua localização nem saudações. Proibido encher linguiça: nada de "por um profissional qualificado", "o quanto antes", "atendimento de qualidade", "com segurança".
+- Tamanho: 1 a 3 frases. Se o cliente escreveu uma frase, a descrição tem uma frase.
+- Exemplo: cliente "tomada da cozinha soltando faísca" → "A tomada da cozinha está soltando faísca." (e NÃO "...Preciso que um eletricista qualificado resolva com urgência.")
 
 CATEGORIA (escolha a que o profissional realmente faria o serviço)
 - Encanador: vazamento, cano, torneira, registro, descarga, caixa d'água, entupimento, esgoto, chuveiro vazando.
@@ -89,6 +90,28 @@ CONVERSA EM ANDAMENTO
 
 const groq = createGroq({ apiKey: process.env.GROQ_API_KEY })
 const MODEL = groq("openai/gpt-oss-120b")
+
+const FILLER_PATTERNS = [
+  /qualificad/i,
+  /especializad/i,
+  /capacitad/i,
+  /experiente/i,
+  /competente/i,
+  /de confian[çc]a/i,
+  /deve ser (realizad|feit|executad)/i,
+  /o quanto antes/i,
+  /\bde qualidade\b/i,
+  /com seguran[çc]a/i,
+]
+
+// The model sometimes appends boilerplate the client never wrote; drop those sentences unless the client used the same wording.
+function stripInventedFiller(description: string, clientText: string): string {
+  const sentences = description.trim().match(/[^.!?]+[.!?]*/g) ?? [description]
+  return sentences
+    .filter((sentence) => !FILLER_PATTERNS.some((pattern) => pattern.test(sentence) && !pattern.test(clientText)))
+    .join("")
+    .trim()
+}
 
 interface HistoryMessage {
   role: "user" | "assistant"
@@ -163,6 +186,9 @@ export async function POST(request: NextRequest) {
 
     if (!output.understood) return notUnderstood()
 
+    const clientText = [...history.filter((m) => m.role === "user").map((m) => m.content), inputMessage].join(" ")
+    const description = stripInventedFiller(output.description, clientText) || output.description.trim()
+
     const question = output.clarifyingQuestion?.trim() || null
     const intro = isFollowUp ? "Pronto, atualizei o pedido." : "Entendi! Já comecei a montar seu pedido."
     const reply = question ? `${intro} ${question}` : intro
@@ -172,7 +198,7 @@ export async function POST(request: NextRequest) {
       hasQuestion: Boolean(question),
       extracted: {
         title: output.title.trim(),
-        description: output.description.trim(),
+        description,
         category: output.category,
         ...(output.remote === "sim" ? { isRemote: true } : output.remote === "nao" ? { isRemote: false } : {}),
       },

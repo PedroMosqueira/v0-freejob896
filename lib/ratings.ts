@@ -78,6 +78,14 @@ export interface Rating {
   updatedAt?: string
 }
 
+function resolveRaterName(row: any): string {
+  const named =
+    `${row.rater?.first_name ?? ""} ${row.rater?.last_name ?? ""}`.trim() || (row.rater?.full_name ?? "").trim()
+  if (named) return named
+  const handle = String(row.rater_user_email ?? "").split("@")[0]
+  return handle ? `${handle.slice(0, 3)}***` : "Usuário"
+}
+
 export async function getUserRatings(userEmail: string): Promise<Rating[]> {
   const supabase = await createSupabaseServerClient()
 
@@ -86,7 +94,7 @@ export async function getUserRatings(userEmail: string): Promise<Rating[]> {
     .select(
       `
       *,
-      rater:users!ratings_rater_user_email_fkey(full_name, profile_image_url)
+      rater:users!ratings_rater_user_email_fkey(full_name, first_name, last_name, profile_image_url)
     `,
     )
     .eq("rated_user_email", userEmail)
@@ -102,8 +110,8 @@ export async function getUserRatings(userEmail: string): Promise<Rating[]> {
       id: r.id,
       ratedUserEmail: r.rated_user_email,
       raterUserEmail: r.rater_user_email,
-      raterName: r.rater?.full_name,
-      raterImageUrl: r.rater?.profile_image_url,
+      raterName: resolveRaterName(r),
+      raterImageUrl: r.rater?.profile_image_url || undefined,
       needId: r.need_id,
       rating: r.rating,
       comment: r.comment,

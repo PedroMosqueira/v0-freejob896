@@ -59,7 +59,7 @@ export default function SendBidDialog({ need, isOpen, onClose, currentUserEmail,
 
   const handleSendBid = async () => {
     if (amount < MINIMUM_BID) {
-      alert(`O valor mínimo do lance é ${formatCurrency(MINIMUM_BID)}`)
+      alert(`O valor mínimo da proposta é ${formatCurrency(MINIMUM_BID)}`)
       return
     }
 
@@ -77,8 +77,8 @@ export default function SendBidDialog({ need, isOpen, onClose, currentUserEmail,
       onSuccess?.()
       onClose()
     } catch (error) {
-      console.error("Erro ao enviar lance:", error)
-      alert(error instanceof Error && error.message ? error.message : "Erro ao enviar lance. Tente novamente.")
+      console.error("Erro ao enviar proposta:", error)
+      alert(error instanceof Error && error.message ? error.message : "Erro ao enviar proposta. Tente novamente.")
     } finally {
       setIsSending(false)
     }
@@ -88,12 +88,12 @@ export default function SendBidDialog({ need, isOpen, onClose, currentUserEmail,
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Enviar Lance</DialogTitle>
+          <DialogTitle>Enviar proposta</DialogTitle>
         </DialogHeader>
 
         <div className="flex flex-col gap-4 py-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="bid-amount">{FEATURES.bidExpenses ? "Valor do serviço (mão de obra)" : "Valor do Lance"}</Label>
+            <Label htmlFor="bid-amount">{FEATURES.bidExpenses ? "Valor do serviço (mão de obra)" : "Valor da proposta"}</Label>
             <Input
               id="bid-amount"
               type="number"
@@ -162,7 +162,7 @@ export default function SendBidDialog({ need, isOpen, onClose, currentUserEmail,
 
           {isValidAmount && (
             <div className="p-4 bg-green-50 dark:bg-green-950 rounded-lg flex flex-col gap-2">
-              <div className="text-sm font-semibold text-gray-700 dark:text-gray-300">Resumo do Lance</div>
+              <div className="text-sm font-semibold text-gray-700 dark:text-gray-300">Resumo da proposta</div>
 
               <div className="flex flex-col gap-1.5 text-sm">
                 <div className="flex justify-between">
@@ -200,7 +200,7 @@ export default function SendBidDialog({ need, isOpen, onClose, currentUserEmail,
               disabled={!isValidAmount || isSending}
               className="flex-1 bg-green-600 hover:bg-green-700"
             >
-              {isSending ? "Enviando..." : "Enviar Lance"}
+              {isSending ? "Enviando..." : "Enviar proposta"}
             </Button>
           </div>
         </div>
