@@ -150,7 +150,7 @@ export default function Home() {
         clearPendingRef()
         if (result.status === "published") {
           setActiveTab("minhas-solicitacoes", "replace")
-          requestOpenNeed({ needId: result.needId, highlight: true })
+          requestOpenNeed({ needId: result.needId, highlight: true, justPublished: true })
           toast({
             title: "Pedido publicado!",
             description: "Os profissionais da sua região já podem ver e enviar propostas.",
@@ -314,7 +314,7 @@ export default function Home() {
                   <RequestForm
                     onCreated={(needId) => {
                       setActiveTab("minhas-solicitacoes")
-                      requestOpenNeed({ needId, highlight: true })
+                      requestOpenNeed({ needId, highlight: true, justPublished: true })
                     }}
                   />
                 </TabsContent>

@@ -90,9 +90,16 @@ interface NeedDetailsDialogProps {
   isOpen: boolean
   onClose: () => void
   onStatusUpdate?: () => void
-}
-
-export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdate }: NeedDetailsDialogProps) {
+  justPublished?: boolean
+  }
+  
+export default function NeedDetailsDialog({
+  need,
+  isOpen,
+  onClose,
+  onStatusUpdate,
+  justPublished = false,
+}: NeedDetailsDialogProps) {
   const { email, isLoading: authLoading } = useAuth()
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
   const [showConfirmation, setShowConfirmation] = useState(false)
@@ -651,6 +658,8 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
   const canCancelService = email === currentNeed.requesterEmail && !isClosedStatus
   const isRequester = email === currentNeed.requesterEmail
   const canCancelExecution = isRequester && currentNeed.status === "aceito"
+  const showPublishedGuide =
+    justPublished && isRequester && currentNeed.status === "aberto" && proposals.length === 0
   // Bids live only in the chat, so the chat is the main action unless "Tenho Interesse" comes first.
   const isChatPrimaryAction = isRequester || currentNeed.status !== "aberto" || hasShownInterest
   const chatButtonLabel =
@@ -757,6 +766,28 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
             </div>
           )}
 
+          {showPublishedGuide && (
+            <div className="px-6 pt-5">
+              <div
+                role="status"
+                className="flex flex-col gap-3 rounded-lg border border-green-200 bg-green-50 p-4 text-green-900 dark:border-green-900 dark:bg-green-950/60 dark:text-green-100"
+              >
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="h-5 w-5 flex-shrink-0 text-green-600 dark:text-green-400" aria-hidden="true" />
+                  <p className="text-base font-semibold">Pedido publicado! Agora é só aguardar.</p>
+                </div>
+                <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm leading-relaxed">
+                  <li>Profissionais da sua região já estão vendo o seu pedido.</li>
+                  <li>Quando alguém tiver interesse, você recebe uma notificação.</li>
+                  <li>Aí é só abrir o chat, conversar e escolher a melhor proposta.</li>
+                </ol>
+                <p className="text-sm leading-relaxed opacity-90">
+                  Você não precisa fazer mais nada agora. O pedido fica salvo em Minhas Solicitações.
+                </p>
+              </div>
+            </div>
+          )}
+
           <div className="px-6 pt-4">
             <DialogHeader className="pb-3">
               <div className="flex items-center justify-between">
@@ -842,7 +873,14 @@ export default function NeedDetailsDialog({ need, isOpen, onClose, onStatusUpdat
                   </Button>
                 )}
 
-                {email &&
+                {showPublishedGuide ? (
+                  <Button
+                    className="h-12 w-full bg-blue-600 text-base font-semibold text-white shadow-md shadow-blue-600/25 hover:bg-blue-700"
+                    onClick={onClose}
+                  >
+                    Entendi, ver meus pedidos
+                  </Button>
+                ) : email &&
                   (isChatPrimaryAction ? (
                     <Button
                       className="h-12 w-full gap-2 bg-blue-600 text-base font-semibold text-white shadow-md shadow-blue-600/25 hover:bg-blue-700"

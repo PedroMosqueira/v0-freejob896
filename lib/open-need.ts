@@ -8,6 +8,8 @@ export interface OpenNeedRequest {
   chat?: boolean
   /** Scrolls the list to the card and highlights it. */
   highlight?: boolean
+  /** The requester just published it, so the details explain what happens next. */
+  justPublished?: boolean
 }
 
 // The list that opens requests may not be mounted yet (e.g. on the request form tab), so the latest request waits here.

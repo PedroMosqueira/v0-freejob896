@@ -66,6 +66,7 @@ function SearchRequests({
   const [openingNeed, setOpeningNeed] = useState(false)
   const [chatTarget, setChatTarget] = useState<{ need: Need; threadId: string } | null>(null)
   const [highlightedNeedId, setHighlightedNeedId] = useState<string | null>(null)
+  const [justPublishedNeedId, setJustPublishedNeedId] = useState<string | null>(null)
   const { toast } = useToast()
 
   const [userProfiles, setUserProfiles] = useState<Record<string, string>>({})
@@ -449,6 +450,7 @@ function SearchRequests({
           }
         }
 
+        setJustPublishedNeedId(request.justPublished ? need.id : null)
         setSelectedNeedForDetails(need)
         if (request.highlight) {
           setHighlightedNeedId(need.id)
@@ -689,8 +691,12 @@ function SearchRequests({
             <NeedDetailsDialog
               need={selectedNeedForDetails}
               isOpen={!!selectedNeedForDetails}
-              onClose={() => setSelectedNeedForDetails(null)}
+              onClose={() => {
+                setSelectedNeedForDetails(null)
+                setJustPublishedNeedId(null)
+              }}
               onStatusUpdate={performSearch}
+              justPublished={justPublishedNeedId === selectedNeedForDetails.id}
             />
           )}
 
