@@ -163,7 +163,7 @@ export default function Home() {
       case "solicitar":
         return "Solicitar Serviço"
       case "meus-servicos":
-        return "Meus Serviços"
+        return "Meus Interesses"
       case "minhas-solicitacoes":
         return "Minhas Solicitações"
       default:
@@ -215,7 +215,10 @@ export default function Home() {
               <Button
                 variant="outline"
                 className="bg-blue-600 hover:bg-blue-700 text-white border-0 gap-2 text-sm h-10 px-4"
-                onClick={() => setShowFilters(!showFilters)}
+                onClick={() => {
+                  window.dispatchEvent(new Event("freejob:close-popovers"))
+                  setShowFilters(!showFilters)
+                }}
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -257,14 +260,26 @@ export default function Home() {
                   <RequestForm />
                 </TabsContent>
                 <TabsContent value="procurar" className="space-y-4 mt-0">
-                  <SearchRequests showFilters={showFilters} onShowFiltersChange={setShowFilters} searchQuery={searchQuery} />
+                  <SearchRequests
+                    showFilters={showFilters}
+                    onShowFiltersChange={setShowFilters}
+                    onViewChange={handleTabChange}
+                    searchQuery={searchQuery}
+                  />
                 </TabsContent>
                 <TabsContent value="minhas-solicitacoes" className="space-y-4 mt-0">
-                  <SearchRequests initialShowMyRequests={true} showFilters={showFilters} onShowFiltersChange={setShowFilters} searchQuery={searchQuery} />
+                  <SearchRequests
+                    initialShowMyRequests={true}
+                    showFilters={showFilters}
+                    onShowFiltersChange={setShowFilters}
+                    onViewChange={handleTabChange}
+                    searchQuery={searchQuery}
+                  />
                 </TabsContent>
                 <TabsContent value="meus-servicos" className="space-y-4 mt-0">
                   <SearchRequests
                     initialShowMyProfessionalServices={true}
+                    onViewChange={handleTabChange}
                     showFilters={showFilters}
                     onShowFiltersChange={setShowFilters}
                     searchQuery={searchQuery}

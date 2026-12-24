@@ -8,6 +8,7 @@ import { useState } from "react"
 import { uploadProfileImage } from "@/lib/user-profile"
 import { useFormState } from "react-dom"
 import { ImageCaptureInput } from "@/components/image-capture-input"
+import { formatBrazilianPhone } from "@/lib/format-phone"
 
 interface ProfileHeaderProps {
   profile: UserProfile
@@ -85,7 +86,7 @@ export function ProfileHeader({ profile, isPublic = false }: ProfileHeaderProps)
         {profile.phone && (
           <div className="flex items-center gap-2 text-sm text-muted-foreground mb-3">
             <Phone className="h-4 w-4" />
-            <span>{profile.phone}</span>
+            <span>{formatBrazilianPhone(profile.phone)}</span>
           </div>
         )}
 

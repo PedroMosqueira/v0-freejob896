@@ -26,6 +26,7 @@ interface SearchRequestsProps {
   searchQuery?: string
   initialQuery?: string
   onShowFiltersChange?: (open: boolean) => void
+  onViewChange?: (view: "procurar" | "minhas-solicitacoes" | "meus-servicos") => void
 }
 
 function SearchRequests({
@@ -35,6 +36,7 @@ function SearchRequests({
   searchQuery = "",
   initialQuery = "",
   onShowFiltersChange,
+  onViewChange,
 }: SearchRequestsProps): ReactElement {
   const { email } = useAuth()
 
@@ -73,9 +75,18 @@ function SearchRequests({
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(searchQuery)
 
   const getTitle = () => {
-    if (initialShowMyRequests) return "Minhas Solicitações"
-    if (initialShowMyProfessionalServices) return "Meus Serviços (Propostas Aceitas)"
+    if (showMyRequests) return "Minhas Solicitações"
+    if (showMyProfessionalServices) return "Meus Interesses"
     return "Serviços Disponíveis"
+  }
+
+  const switchView = (view: "procurar" | "minhas-solicitacoes" | "meus-servicos") => {
+    if (onViewChange) {
+      onViewChange(view)
+      return
+    }
+    setShowMyRequests(view === "minhas-solicitacoes")
+    setShowMyProfessionalServices(view === "meus-servicos")
   }
 
   const performSearch = useCallback(
@@ -427,13 +438,10 @@ function SearchRequests({
   return (
     <div className="container mx-auto px-4 py-8 space-y-6">
       <div className="flex items-center gap-4 mb-6">
-        <h1 className="text-2xl font-bold">{getTitle()}</h1>
+        <h1 className={onViewChange ? "sr-only" : "text-2xl font-bold"}>{getTitle()}</h1>
         <div className="hidden md:flex gap-2">
           <button
-            onClick={() => {
-              setShowMyRequests(false)
-              setShowMyProfessionalServices(false)
-            }}
+            onClick={() => switchView("procurar")}
             className={`px-4 py-2 rounded-md font-medium transition-colors ${
               !showMyRequests && !showMyProfessionalServices
                 ? "bg-blue-600 text-white"
@@ -443,10 +451,7 @@ function SearchRequests({
             Todos
           </button>
           <button
-            onClick={() => {
-              setShowMyRequests(true)
-              setShowMyProfessionalServices(false)
-            }}
+            onClick={() => switchView("minhas-solicitacoes")}
             className={`px-4 py-2 rounded-md font-medium transition-colors ${
               showMyRequests
                 ? "bg-blue-600 text-white"
@@ -456,17 +461,14 @@ function SearchRequests({
             Minhas Solicitações
           </button>
           <button
-            onClick={() => {
-              setShowMyRequests(false)
-              setShowMyProfessionalServices(true)
-            }}
+            onClick={() => switchView("meus-servicos")}
             className={`px-4 py-2 rounded-md font-medium transition-colors ${
               showMyProfessionalServices
                 ? "bg-blue-600 text-white"
                 : "bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600"
             }`}
           >
-            Meus Serviços
+            Meus Interesses
           </button>
         </div>
       </div>

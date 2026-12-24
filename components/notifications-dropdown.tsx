@@ -58,6 +58,20 @@ export default function NotificationsDropdown({ userEmail }: NotificationsDropdo
     }
   }, [userEmail])
 
+  useEffect(() => {
+    if (!isOpen) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsOpen(false)
+    }
+    const handleClosePopovers = () => setIsOpen(false)
+    window.addEventListener("keydown", handleKeyDown)
+    window.addEventListener("freejob:close-popovers", handleClosePopovers)
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown)
+      window.removeEventListener("freejob:close-popovers", handleClosePopovers)
+    }
+  }, [isOpen])
+
   const loadNotifications = async () => {
     try {
       setLoading(true)

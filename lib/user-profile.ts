@@ -34,6 +34,39 @@ export interface UserProfile {
   freeInterestsRemaining: number
 }
 
+const ACCEPTED_PROPOSAL_STATUSES = ["accepted_by_requester", "accepted_by_professional"]
+
+// Visitors can't read other users' finished needs under RLS, so only the aggregate counts are computed with the service role.
+async function countCompletedServices(email: string): Promise<{ servicesExecuted: number; requestsCompleted: number }> {
+  const service = createServiceClient()
+
+  const [{ data: acceptedProposals }, { count: requestsCompleted }] = await Promise.all([
+    service
+      .from("need_proposals")
+      .select("need_id")
+      .ilike("professional_email", email)
+      .in("status", ACCEPTED_PROPOSAL_STATUSES),
+    service
+      .from("needs")
+      .select("id", { count: "exact", head: true })
+      .ilike("requester_email", email)
+      .eq("status", "concluido"),
+  ])
+
+  const needIds = [...new Set((acceptedProposals ?? []).map((p) => p.need_id))]
+  let servicesExecuted = 0
+  if (needIds.length > 0) {
+    const { count } = await service
+      .from("needs")
+      .select("id", { count: "exact", head: true })
+      .in("id", needIds)
+      .eq("status", "concluido")
+    servicesExecuted = count ?? 0
+  }
+
+  return { servicesExecuted, requestsCompleted: requestsCompleted ?? 0 }
+}
+
 export async function getUserProfile(email: string): Promise<UserProfile | null> {
   const supabase = await createSupabaseServerClient()
 
@@ -56,33 +89,7 @@ export async function getUserProfile(email: string): Promise<UserProfile | null>
     return null
   }
 
-  let servicesExecuted = 0
-
-  const { data: professionalServices } = await supabase
-    .from("need_proposals")
-    .select("need_id")
-    .eq("professional_email", email)
-    .eq("status", "accepted_by_requester")
-
-  if (professionalServices && professionalServices.length > 0) {
-    const needIds = professionalServices.map((p) => p.need_id)
-
-    const { data: completedNeeds } = await supabase
-      .from("needs")
-      .select("id", { count: "exact" })
-      .in("id", needIds)
-      .eq("status", "concluido")
-
-    servicesExecuted = completedNeeds?.length || 0
-  }
-
-  const { data: requesterServices } = await supabase
-    .from("needs")
-    .select("id", { count: "exact" })
-    .eq("requester_email", email)
-    .eq("status", "concluido")
-
-  const requestsCompleted = requesterServices?.length || 0
+  const { servicesExecuted, requestsCompleted } = await countCompletedServices(data.email)
 
   const firstName = data.first_name || ""
   const lastName = data.last_name || ""
